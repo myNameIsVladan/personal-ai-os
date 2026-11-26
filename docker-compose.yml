@@ -1,0 +1,41 @@
+# Production stack for one small VPS (e.g. Hetzner CX23):
+#   caddy (HTTPS, ports 80/443) → app (Personal AI OS, internal only) ; portfolio served by caddy as static files.
+# The database is Supabase (DATABASE_URL in .env). See docs/deployment.md.
+services:
+  app:
+    build: .
+    image: personal-ai-os:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8787
+    expose:
+      - "8787"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-example.com}
+      OS_DOMAIN: ${OS_DOMAIN:-os.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/portfolio:/srv/portfolio:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  caddy_data:
+  caddy_config:
