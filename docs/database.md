@@ -36,3 +36,8 @@ Append-only: actor (agent/user/system/scheduler), action, entity, redacted detai
 
 ## Backups
 Supabase free plan has no automatic backups → `deploy/backup.sh` (nightly `pg_dump`, 14 days kept).
+
+## Supabase security
+Migration `0001_enable_rls` enables Row Level Security (no policies) on every table, so Supabase's public Data API
+(anon/authenticated keys) cannot read or write anything. The app connects as the table owner and is unaffected.
+Every new table needs the same `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` in its migration.
