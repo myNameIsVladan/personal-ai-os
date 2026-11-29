@@ -84,5 +84,53 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(self.rows("SELECT status FROM entity WHERE id='DOC-1'"), [('final',)])
 
 
+class DayFlowTests(unittest.TestCase):
+    def setUp(self):
+        from registry import set_day_status, day_status, record_plan, unannounced, mark_announced  # noqa: F401
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Path(self.tmp.name) / 'test.sqlite3'
+        seed(self.db, PACKAGE)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_day_status_lifecycle(self):
+        from registry import set_day_status, day_status
+        self.assertIsNone(day_status(self.db, '2026-11-30'))
+        set_day_status(self.db, '2026-11-30', 'started')
+        set_day_status(self.db, '2026-11-30', 'done')
+        self.assertEqual(day_status(self.db, '2026-11-30'), 'done')
+        with closing(sqlite3.connect(self.db)) as c:
+            self.assertIsNotNone(c.execute("SELECT started_at FROM pai_day WHERE day='2026-11-30'").fetchone()[0])
+        with self.assertRaises(ValueError): set_day_status(self.db, '2026-11-30', 'vacation')
+        with self.assertRaises(ValueError): set_day_status(self.db, '30.11.2026', 'off')
+        with self.assertRaises(PermissionError): set_day_status(self.db, '2026-11-30', 'off', 'research')
+
+    def test_plan_versioned_and_validated(self):
+        from registry import record_plan
+        plan = {'priorities': [{'title': 'PRJ-01 demo', 'minutes': 80, 'why': 'prvi prihod'}], 'next_step': 'test'}
+        self.assertEqual(record_plan(self.db, '2026-11-30', plan), 1)
+        self.assertEqual(record_plan(self.db, '2026-11-30', plan), 1)
+        self.assertEqual(record_plan(self.db, '2026-11-30', dict(plan, next_step='drugi')), 2)
+        for bad in ({}, {'priorities': []}, {'priorities': [{'title': ''}]}, {'priorities': [{'title': 'x', 'minutes': '80'}]}):
+            with self.assertRaises(ValueError): record_plan(self.db, '2026-11-30', bad)
+
+    def test_announcements_not_repeated(self):
+        from registry import unannounced, mark_announced
+        put_entity(self.db, 'opportunity', 'O-1', OPP, 'x')
+        put_entity(self.db, 'document', 'DOC-1', {'title': 'Izvještaj', 'type': 'Izvještaj', 'body': 'b'}, 'x')
+        put_entity(self.db, 'suggestion', 'S-1', {'title': 's', 'why': 'w'}, 'x')
+        set_entity_status(self.db, 'suggestion', 'S-1', 'odbacena', 'user:dashboard')
+        self.assertEqual({(k, i) for k, i, _ in unannounced(self.db)}, {('opportunity', 'O-1'), ('document', 'DOC-1')})
+        mark_announced(self.db, ['opportunity:O-1', 'document:DOC-1'])
+        self.assertEqual(unannounced(self.db), [])
+
+    def test_existing_tables_untouched(self):
+        from registry import set_day_status
+        set_day_status(self.db, '2026-11-30', 'started')
+        with closing(sqlite3.connect(self.db)) as c:
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM checkin').fetchone()[0], 0)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

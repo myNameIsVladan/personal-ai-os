@@ -183,18 +183,105 @@ def set_entity_status(path, kind, key, status, actor):
         c.execute('INSERT INTO event VALUES (?,?,?,?)', (t, 'status', f'{kind}:{key}', _json({'actor': actor, 'from': row[0], 'to': status, 'version': version})))
         return version
 
+# --- Conversational day flow (added for personal Telegram flow; additive) ------------------------------------
+# pai_day: whether/when the user started work today (or took the day off); written by the Chief when the user
+#          says so in chat. pai_day_plan: the plan the Chief made with the user for that day.
+# pai_announced: which opportunities/documents/suggestions were already announced, so news is never repeated.
+DAY_STATUSES = ('started', 'off', 'done')
+_DAY_SCHEMA = '''CREATE TABLE IF NOT EXISTS pai_day (day TEXT PRIMARY KEY, status TEXT NOT NULL CHECK(status IN ('started','off','done')),
+  started_at TEXT, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pai_day_plan (day TEXT PRIMARY KEY, version INTEGER NOT NULL, updated_at TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pai_announced (subject TEXT PRIMARY KEY, at TEXT NOT NULL);'''
+
+def _ensure_day_schema(c):
+    c.executescript(_DAY_SCHEMA)
+
+def set_day_status(path, day, status, actor='default'):
+    """started = the user said he is starting; off = no work today (no more prompts); done = finished for today."""
+    if actor not in CONTENT_WRITERS: raise PermissionError('Samo Chief bilježi stanje dana')
+    day = _date(day)
+    if status not in DAY_STATUSES: raise ValueError('Status dana: ' + ', '.join(DAY_STATUSES))
+    with closing(_db(path)) as c, c:
+        _ensure_day_schema(c)
+        c.execute('BEGIN IMMEDIATE')
+        t = now()
+        prev = c.execute('SELECT status, started_at FROM pai_day WHERE day=?', (day,)).fetchone()
+        started = (prev[1] if prev and prev[1] else None) or (t if status == 'started' else None)
+        c.execute('INSERT INTO pai_day VALUES (?,?,?,?) ON CONFLICT(day) DO UPDATE SET status=excluded.status, started_at=excluded.started_at, updated_at=excluded.updated_at',
+                  (day, status, started, t))
+        c.execute('INSERT INTO event VALUES (?,?,?,?)', (t, 'day', day, _json({'actor': actor, 'from': prev[0] if prev else None, 'to': status})))
+        return status
+
+def day_status(path, day):
+    uri = Path(path).resolve().as_uri() + '?mode=ro'
+    with closing(sqlite3.connect(uri, uri=True)) as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE name='pai_day'").fetchone(): return None
+        row = c.execute('SELECT status FROM pai_day WHERE day=?', (_date(day),)).fetchone()
+        return row[0] if row else None
+
+def record_plan(path, day, plan, actor='default'):
+    """plan = {"priorities": [{"category","title","why","minutes","window"}, …], "next_step": "…"}; versioned per day."""
+    if actor not in CONTENT_WRITERS: raise PermissionError('Samo Chief bilježi plan')
+    day = _date(day)
+    if not isinstance(plan, dict) or not isinstance(plan.get('priorities'), list) or not 1 <= len(plan['priorities']) <= 5:
+        raise ValueError('Plan mora imati 1–5 prioriteta')
+    for p in plan['priorities']:
+        if not isinstance(p, dict) or not isinstance(p.get('title'), str) or not p['title'].strip(): raise ValueError('Svaki prioritet mora imati title')
+        if 'minutes' in p and (type(p['minutes']) is not int or not 0 < p['minutes'] <= 600): raise ValueError('minutes mora biti cio broj 1–600')
+    if 'next_step' in plan and not isinstance(plan['next_step'], str): raise ValueError('next_step mora biti tekst')
+    payload = _json(plan)
+    if len(payload.encode('utf-8')) > MAX_PAYLOAD: raise ValueError('Plan je prevelik')
+    with closing(_db(path)) as c, c:
+        _ensure_day_schema(c)
+        c.execute('BEGIN IMMEDIATE')
+        row = c.execute('SELECT version, payload FROM pai_day_plan WHERE day=?', (day,)).fetchone()
+        if row and row[1] == payload: return row[0]
+        version = (row[0] + 1) if row else 1
+        t = now()
+        c.execute('INSERT INTO pai_day_plan VALUES (?,?,?,?) ON CONFLICT(day) DO UPDATE SET version=excluded.version, updated_at=excluded.updated_at, payload=excluded.payload',
+                  (day, version, t, payload))
+        c.execute('INSERT INTO event VALUES (?,?,?,?)', (t, 'plan', day, _json({'actor': actor, 'version': version})))
+        return version
+
+def unannounced(path):
+    """New (status nova/final) content not yet announced to the user: [(kind, id, title)]."""
+    uri = Path(path).resolve().as_uri() + '?mode=ro'
+    with closing(sqlite3.connect(uri, uri=True)) as c:
+        has = c.execute("SELECT 1 FROM sqlite_master WHERE name='pai_announced'").fetchone()
+        sql = ("SELECT kind, id, payload FROM entity WHERE ((kind IN ('opportunity','suggestion') AND status='nova') OR (kind='document' AND status='final'))"
+               + (" AND (kind || ':' || id) NOT IN (SELECT subject FROM pai_announced)" if has else '') + ' ORDER BY updated_at, id')
+        return [(k, i, (json.loads(p).get('title') or i)) for k, i, p in c.execute(sql)]
+
+def mark_announced(path, subjects):
+    with closing(_db(path)) as c, c:
+        _ensure_day_schema(c)
+        c.execute('BEGIN IMMEDIATE')
+        t = now()
+        c.executemany('INSERT OR IGNORE INTO pai_announced VALUES (?,?)', [(s, t) for s in subjects])
+
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('command',choices=['seed','view','put','status']); p.add_argument('--role',choices=ROLES,default='default')
+    import sys
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('command',choices=['seed','view','put','status','day','plan','checkin']); p.add_argument('--role',choices=ROLES,default='default')
     p.add_argument('--kind',choices=sorted(CONTENT_RULES)); p.add_argument('--id'); p.add_argument('--source'); p.add_argument('--json',help='JSON fajl sa podacima ili - za stdin'); p.add_argument('--status')
+    p.add_argument('--day',help='YYYY-MM-DD (podrazumijevano: danas, Europe/Podgorica)'); p.add_argument('--q',type=int,help='broj pitanja 1–6'); p.add_argument('--text',help='doslovan odgovor')
     a=p.parse_args()
     db=Path(__file__).with_name('registry.sqlite3')
+    day=a.day or datetime.now(ZONE).date().isoformat()
+    def read_json(): return json.loads(sys.stdin.read() if a.json=='-' else Path(a.json).read_text(encoding='utf-8'))
     if a.command=='seed': seed(db,Path('/opt/data/migration-v2')); print('Seed: OK; postojeći zapisi nepromijenjeni')
     elif a.command=='put':
         if not (a.kind and a.id and a.source and a.json): p.error('put traži --kind --id --source --json')
-        import sys
-        raw=sys.stdin.read() if a.json=='-' else Path(a.json).read_text(encoding='utf-8')
-        print(json.dumps({'id':a.id,'kind':a.kind,'version':put_entity(db,a.kind,a.id,json.loads(raw),a.source,'default')},ensure_ascii=False))
+        print(json.dumps({'id':a.id,'kind':a.kind,'version':put_entity(db,a.kind,a.id,read_json(),a.source,'default')},ensure_ascii=False))
     elif a.command=='status':
         if not (a.kind and a.id and a.status): p.error('status traži --kind --id --status')
         print(json.dumps({'id':a.id,'kind':a.kind,'version':set_entity_status(db,a.kind,a.id,a.status,'default')},ensure_ascii=False))
+    elif a.command=='day':
+        if not a.status: p.error('day traži --status started|off|done')
+        print(json.dumps({'day':day,'status':set_day_status(db,day,a.status,'default')},ensure_ascii=False))
+    elif a.command=='plan':
+        if not a.json: p.error('plan traži --json')
+        print(json.dumps({'day':day,'version':record_plan(db,day,read_json(),'default')},ensure_ascii=False))
+    elif a.command=='checkin':
+        if not (a.q and a.text): p.error('checkin traži --q i --text')
+        print(json.dumps({'day':day,'status':record_checkin(db,day,{a.q:a.text})},ensure_ascii=False))
     else: print(json.dumps(view(db,a.role),ensure_ascii=False,indent=2))
