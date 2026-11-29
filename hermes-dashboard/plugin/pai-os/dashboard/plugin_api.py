@@ -110,6 +110,18 @@ def _daily(con: sqlite3.Connection, tables: set[str]) -> dict[str, Any]:
                 d = con.execute("SELECT state FROM pai_daily_delivery WHERE job=? AND day=?", (job, r["day"])).fetchone()
                 delivered = d["state"] if d else None
             out[key] = {"day": r["day"], "state": r["state"], "updated_at": r["updated_at"], "delivery": delivered, "data": _loads(r["payload"])}
+    # A plan the Chief made with the user in chat (pai_day_plan) wins over the older fixed A-02 plan.
+    if "pai_day_plan" in tables:
+        r = con.execute("SELECT day, version, updated_at, payload FROM pai_day_plan WHERE day<=? ORDER BY day DESC LIMIT 1", (today,)).fetchone()
+        if r and (out["plan"] is None or r["day"] >= out["plan"]["day"]):
+            data = _loads(r["payload"])
+            out["plan"] = {"day": r["day"], "state": "chat", "updated_at": r["updated_at"], "delivery": None, "version": r["version"], "data": data}
+            if isinstance(data, dict) and data.get("next_step"):
+                out["next_step"] = {"day": r["day"], "state": "chat", "updated_at": r["updated_at"], "delivery": None, "data": {"text": data["next_step"]}}
+    out["day_status"] = None
+    if "pai_day" in tables:
+        r = con.execute("SELECT status FROM pai_day WHERE day=?", (today,)).fetchone()
+        out["day_status"] = r["status"] if r else None
     return out
 
 
