@@ -17,6 +17,13 @@
   --p-doing:#ada0f3;--p-doing-bg:#2a2445;--p-done:#6fcf97;--p-done-bg:#16301f;--p-block:#f2857b;--p-block-bg:#3b1a17
 }
 .paios *{box-sizing:border-box}
+.paios.focus{max-width:none;min-height:100vh;padding:14px 28px 40px;background:var(--p-bg)}
+.paios .appbar{display:flex;align-items:center;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--p-line)}
+.paios:not(.focus) .appbar{border-bottom:0;padding-bottom:0;margin-bottom:8px}
+.paios:not(.focus) .appbar .brand{display:none}
+.paios .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px}
+.paios .brand .logo{width:24px;height:24px;border-radius:6px;background:var(--p-text);color:var(--p-bg);display:grid;place-items:center;font-size:12px}
+.paios a.btn{display:inline-flex;align-items:center}
 .paios button{font:inherit;color:inherit;cursor:pointer}
 .paios a{color:inherit;text-decoration:none;cursor:pointer}
 .paios .layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}

@@ -828,9 +828,57 @@
     return [ref, mode];
   }
 
+  /**
+   * Full-screen mode: hides the Hermes chrome (sidebar, page header) around the plugin without touching
+   * Hermes code. Every sibling of each ancestor of the plugin root is hidden, ancestor padding/margins and
+   * grid columns are neutralised, and everything is restored on exit or unmount. Re-applied every second
+   * because Hermes may re-render its shell.
+   */
+  var FOCUS_KEY = "pai-os:focus";
+  var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, LINK: 1, META: 1, TEMPLATE: 1, NOSCRIPT: 1 };
+  function useFocusMode(rootRef, enabled) {
+    useEffect(function () {
+      if (!enabled) return undefined;
+      var saved = new Map(); // element -> original style attribute (null = none)
+      var remember = function (el) { if (!saved.has(el)) saved.set(el, el.getAttribute("style")); };
+      var apply = function () {
+        var node = rootRef.current;
+        if (!node) return;
+        while (node && node.parentElement && node !== document.body) {
+          var parent = node.parentElement;
+          Array.prototype.forEach.call(parent.children, function (sib) {
+            if (sib === node || SKIP_TAGS[sib.tagName] || sib.getAttribute("aria-live") || sib.getAttribute("role") === "dialog") return;
+            if (sib.style.getPropertyValue("display") === "none" && saved.has(sib)) return;
+            remember(sib);
+            sib.style.setProperty("display", "none", "important");
+          });
+          if (parent !== document.body && parent !== document.documentElement) {
+            remember(parent);
+            ["margin", "padding", "max-width", "border"].forEach(function (p) { parent.style.setProperty(p, p === "max-width" ? "none" : "0", "important"); });
+            parent.style.setProperty("width", "100%", "important");
+            if (getComputedStyle(parent).display.indexOf("grid") !== -1) parent.style.setProperty("grid-template-columns", "minmax(0,1fr)", "important");
+          }
+          remember(node);
+          node.style.setProperty("grid-column", "1 / -1", "important");
+          node = parent;
+        }
+      };
+      apply();
+      var t = setInterval(apply, 1000);
+      return function () {
+        clearInterval(t);
+        saved.forEach(function (style, el) { if (style === null) el.removeAttribute("style"); else el.setAttribute("style", style); });
+      };
+    }, [enabled]);
+  }
+
   function App() {
     var rs = useState(initialRoute); var route = rs[0], setRoute = rs[1];
     var theme = useThemeMode();
+    var fs = useState(function () { try { return localStorage.getItem(FOCUS_KEY) !== "0"; } catch (_) { return true; } });
+    var focus = fs[0], setFocusState = fs[1];
+    var setFocus = function (on) { try { localStorage.setItem(FOCUS_KEY, on ? "1" : "0"); } catch (_) { /* ignore */ } setFocusState(on); };
+    useFocusMode(theme[0], focus);
     var data = useData(); var state = data[0], reload = data[1];
     var cfg = (state.pai && state.pai.config) || {};
     var tasks = useMemo(function () { return flattenTasks(state.board, cfg); }, [state.board, state.pai]);
@@ -872,7 +920,13 @@
       default: page = h(HomePage, { ctx: ctx });
     }
 
-    return h("div", { className: "paios", ref: theme[0], "data-mode": theme[1] },
+    return h("div", { className: "paios" + (focus ? " focus" : ""), ref: theme[0], "data-mode": theme[1] },
+      h("header", { className: "appbar" },
+        h("div", { className: "brand" }, h("span", { className: "logo" }, "V"), "Personal AI OS"),
+        h("div", { className: "sp" }),
+        h("button", { className: "btn", onClick: function () { setFocus(!focus); }, title: focus ? "Prikaži Hermes meni oko dashboarda" : "Sakrij Hermes meni" },
+          focus ? "Prikaži Hermes meni" : "Cijeli ekran"),
+        focus ? h("a", { className: "btn", href: "/kanban", title: "Otvori Hermes dashboard" }, "Hermes ↗") : null),
       h("div", { className: "layout" },
         h(Nav, { ctx: ctx, route: route }),
         h("main", { style: { minWidth: 0 } },

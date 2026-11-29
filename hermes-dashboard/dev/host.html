@@ -6,15 +6,28 @@
 <title>Fake Hermes dashboard — pai-os plugin dev</title>
 <link rel="stylesheet" href="/plugin/dist/style.css">
 <style>
-  body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:#fafaf9}
-  html.dark body{background:#141413}
-  .fake-top{display:flex;gap:10px;align-items:center;padding:8px 16px;border-bottom:1px solid #8884;font-size:12px;color:#888}
-  #root{padding:16px 20px}
+  /* Rough imitation of the Hermes shell: fixed-width sidebar + main column with a page header. */
+  body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:#fafaf9;color:#1c1c1a}
+  html.dark body{background:#0f1d1c;color:#ecebe7}
+  #app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  #sidebar{border-right:1px solid #8884;padding:16px;font-size:12px;letter-spacing:.08em}
+  #sidebar div{padding:8px 0}
+  #main{display:flex;flex-direction:column;min-width:0}
+  #page-header{padding:14px 24px;border-bottom:1px solid #8884;font-weight:600}
+  #content{padding:24px 32px;max-width:1400px}
 </style>
 </head>
 <body>
-<div class="fake-top">Fake Hermes dashboard (dev) · <button id="theme">Tema: auto</button></div>
-<div id="root"></div>
+<div id="app">
+  <aside id="sidebar">
+    <div>HERMES AGENT (fake)</div><div>CHAT</div><div>CRON</div><div>KANBAN</div><div>PERSONAL AI OS</div>
+    <div><button id="theme">Tema: auto</button></div>
+  </aside>
+  <div id="main">
+    <div id="page-header">Personal AI OS</div>
+    <div id="content"><div id="root"></div></div>
+  </div>
+</div>
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin></script>
 <script>
@@ -36,17 +49,17 @@
   window.__HERMES_PLUGINS__ = {
     register(name, Component) {
       console.log("[fake-hermes] registered plugin", name);
-      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Component));
+      window.__root = ReactDOM.createRoot(document.getElementById("root"));
+      window.__root.render(React.createElement(Component));
     },
     registerSlot() {},
   };
-  const modes = ["auto", "light", "dark"]; let mi = 0;
-  document.getElementById("theme").onclick = (e) => {
-    mi = (mi + 1) % 3; const m = modes[mi];
+  window.setTheme = (m) => {
     document.documentElement.classList.remove("light", "dark");
-    if (m !== "auto") document.documentElement.classList.add(m);
-    e.target.textContent = "Tema: " + m;
+    if (m && m !== "auto") document.documentElement.classList.add(m);
   };
+  const modes = ["auto", "light", "dark"]; let mi = 0;
+  document.getElementById("theme").onclick = (e) => { mi = (mi + 1) % 3; setTheme(modes[mi]); e.target.textContent = "Tema: " + modes[mi]; };
 </script>
 <script src="/plugin/dist/index.js"></script>
 </body>

@@ -80,6 +80,13 @@ iza iste prijave; bez nje vraćaju 401.
 - Dugmad javljaju grešku → pošalji mi tekst greške. Izmjene idu preko `SDK.fetchJSON(url, {method, body})`, isto
   kao u Hermesovom Kanban dodatku.
 
+**Adresa:** https://upbeat-fern-964029.hostingersite.com/pai-os (sačuvaj kao bookmark). Uvijek `https://`;
+`http://` radi, ali ne preusmjerava na HTTPS, pa bi lozinka išla nešifrovano.
+
+**Cijeli ekran:** na `/pai-os` dodatak sakriva Hermesov meni i zaglavlje, pa izgleda kao zasebna aplikacija.
+Dugme „Prikaži Hermes meni“ ga vraća (pamti se u browseru), a „Hermes ↗“ otvara Hermes dashboard. Hermes kod se ne
+mijenja: sakrivanje je samo u browseru i poništava se čim napustiš stranicu.
+
 **Tabla:** u meniju lijevo biraš Kanban tablu (pamti se u browseru). Na serveru su `default`,
 `chief-research-pilot`, `pai-stage2-pilot` i `personal-ai-os`.
 
