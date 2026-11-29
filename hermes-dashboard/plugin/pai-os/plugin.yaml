@@ -1,0 +1,7 @@
+name: pai-os
+label: Personal AI OS
+version: 0.1.0
+description: >
+  Dashboard tab for the Personal AI OS: today, waiting-for-you, tasks, agents, briefs and reports,
+  opportunities and suggestions. Dashboard-only (dashboard/manifest.json + plugin_api.py); no agent tools.
+author: Vladan

@@ -7,3 +7,8 @@ data/
 *.log
 coverage/
 .DS_Store
+
+# Hermes dashboard plugin dev
+hermes-dashboard/.venv/
+__pycache__/
+!hermes-dashboard/plugin/pai-os/dashboard/dist/
