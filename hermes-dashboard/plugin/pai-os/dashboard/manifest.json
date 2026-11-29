@@ -1,0 +1,11 @@
+{
+  "name": "pai-os",
+  "label": "Personal AI OS",
+  "description": "Pregled dana, zadaci, agenti, briefovi, prilike i prijedlozi na jednom mjestu",
+  "icon": "Sparkles",
+  "version": "0.1.0",
+  "tab": { "path": "/pai-os", "position": "after:skills" },
+  "entry": "dist/index.js",
+  "css": "dist/style.css",
+  "api": "plugin_api.py"
+}

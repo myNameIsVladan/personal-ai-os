@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fake Hermes dashboard — pai-os plugin dev</title>
+<link rel="stylesheet" href="/plugin/dist/style.css">
+<style>
+  body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:#fafaf9}
+  html.dark body{background:#141413}
+  .fake-top{display:flex;gap:10px;align-items:center;padding:8px 16px;border-bottom:1px solid #8884;font-size:12px;color:#888}
+  #root{padding:16px 20px}
+</style>
+</head>
+<body>
+<div class="fake-top">Fake Hermes dashboard (dev) · <button id="theme">Tema: auto</button></div>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin></script>
+<script>
+  // Minimal stand-in for window.__HERMES_PLUGIN_SDK__ (only what the plugin uses).
+  async function fetchJSON(url, init) {
+    const r = await fetch(url, init);
+    if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 200));
+    return r.json();
+  }
+  window.__HERMES_PLUGIN_SDK__ = {
+    React: window.React,
+    hooks: { useState: React.useState, useEffect: React.useEffect, useCallback: React.useCallback, useMemo: React.useMemo, useRef: React.useRef, useContext: React.useContext, createContext: React.createContext },
+    components: {},
+    api: {},
+    fetchJSON,
+    authedFetch: (url, init) => fetch(url, init),
+    utils: {},
+  };
+  window.__HERMES_PLUGINS__ = {
+    register(name, Component) {
+      console.log("[fake-hermes] registered plugin", name);
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Component));
+    },
+    registerSlot() {},
+  };
+  const modes = ["auto", "light", "dark"]; let mi = 0;
+  document.getElementById("theme").onclick = (e) => {
+    mi = (mi + 1) % 3; const m = modes[mi];
+    document.documentElement.classList.remove("light", "dark");
+    if (m !== "auto") document.documentElement.classList.add(m);
+    e.target.textContent = "Tema: " + m;
+  };
+</script>
+<script src="/plugin/dist/index.js"></script>
+</body>
+</html>

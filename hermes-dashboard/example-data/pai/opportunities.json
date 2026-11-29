@@ -1,0 +1,16 @@
+{
+  "items": [
+    { "id": "O-101", "cat": "posao", "title": "Junior full-stack (TypeScript), remote EU", "agent": "career", "date": "2026-11-29", "source": "Oglas na sajtu firme (primjer)", "fit": 78, "goal": "G02", "status": "nova",
+      "why": "Tim od 6 developera, uz mentorstvo seniora. Stack: TypeScript, React, Node.", "how": "Prijava sa CV-om i Personal AI OS repoom kao primjerom rada.", "next": "Pregledaj nacrt prijave", "gaps": ["Docker u produkciji", "Testiranje (Vitest)"], "draft": true },
+    { "id": "O-201", "cat": "klijent", "title": "Računovodstveni servis: ručni podsjetnici za dokumente", "agent": "client", "date": "2026-11-28", "source": "Javni sajt firme (primjer)", "fit": 82, "goal": "G01", "status": "nova",
+      "why": "Na sajtu traže da klijenti dokumente šalju mejlom do 10. u mjesecu.", "how": "Ponuda: automatski podsjetnici + status prijema dokumenata (PRJ-01).", "next": "Pregledaj nacrt poruke", "draft": true },
+    { "id": "O-301", "cat": "trend", "title": "Mali biznisi traže AI odgovore na WhatsApp/Viber upite", "agent": "research", "date": "2026-11-26", "source": "Industrijski izvještaji (primjer)", "fit": 70, "goal": "G01", "status": "nova", "recheck": true,
+      "why": "Kanali poruka rastu brže od mejla kod uslužnih biznisa. Pouzdanost 0,7.", "how": "Dodati WhatsApp/Viber kanal u PRJ-01 demo.", "next": "Istraži ograničenja WhatsApp Business API-ja" },
+    { "id": "O-401", "cat": "biznis", "title": "Productized usluga: „Podsjetnici za računovođe“", "agent": "business", "date": "2026-11-28", "source": "Izvedeno iz O-201 i O-301", "fit": 74, "goal": "G04", "status": "nova",
+      "why": "Ocjene 1–5: potražnja 4, prihod 3, složenost 2, rizik 2. Procjena, nije garancija.", "how": "Validacija sa 3 servisa za 2 sedmice (≤ 50 €).", "next": "Odobri plan validacije" },
+    { "id": "O-501", "cat": "ucenje", "title": "WhatsApp Business API + webhookovi", "agent": "learning", "date": "2026-11-28", "source": "Veza sa O-301 i PRJ-01", "fit": 80, "goal": "G01", "status": "nova",
+      "why": "Potrebno za PRJ-01 demo; traži se i u oglasima.", "how": "3 lekcije po 25 min + mini projekat.", "next": "Dodaj u roadmap" },
+    { "id": "O-502", "cat": "ucenje", "title": "Docker u produkciji", "agent": "learning", "date": "2026-11-29", "source": "Praznina iz oglasa O-101", "fit": 72, "goal": "G02", "status": "sacuvana",
+      "why": "Navodi se kao zahtjev u oglasu O-101.", "how": "Deploy ovog dashboard dodatka kao vježba.", "next": "Dodaj u roadmap" }
+  ]
+}

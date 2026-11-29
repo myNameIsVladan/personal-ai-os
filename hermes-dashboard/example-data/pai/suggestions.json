@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "id": "S-1", "title": "Odobri plan migracije danas", "why": "Blokira 4 zadatka i 2 agenta.", "sources": "Kanban (zavisnosti), D-01", "confidence": 0.95, "impact": "visok", "status": "nova" },
+    { "id": "S-2", "title": "Riješi raspored 80/25/15 jednim odgovorom", "why": "Pojavio se kao problem u check-in-u 28. nov.", "sources": "Check-in 28. nov", "confidence": 0.8, "impact": "srednji", "status": "nova" },
+    { "id": "S-3", "title": "Uključi Research agenta posle 7 stabilnih dana", "why": "Istraživanje niše je najkraći put do prvog prihoda.", "sources": "Cilj G01, PRJ-01", "confidence": 0.7, "impact": "visok", "status": "nova" }
+  ]
+}

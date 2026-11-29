@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-29",
+  "note": "drugi blok počinje u 17:00",
+  "rhythm": [
+    { "key": "project", "label": "Projekat", "done": 50, "target": 80 },
+    { "key": "learning", "label": "Učenje", "done": 25, "target": 25 },
+    { "key": "opportunities", "label": "Prilike / portfolio", "done": 0, "target": 15 }
+  ],
+  "top3": [
+    { "title": "Lekcija: webhookovi i LLM pozivi", "done": true },
+    { "title": "Popuni brief za automatizaciju komunikacije", "taskId": "t_brief", "done": false },
+    { "title": "Pošalji CV i URL portfolija", "taskId": "t_cv", "done": false }
+  ]
+}

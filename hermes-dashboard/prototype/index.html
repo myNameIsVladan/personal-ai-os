@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal AI OS — prototip dashboarda</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+:root{
+  --bg:#fafaf9;--panel:#ffffff;--sunk:#f3f3f1;--line:#e6e5e1;--line-strong:#d3d1cb;
+  --text:#1c1c1a;--muted:#6b6a65;--faint:#9b9a94;
+  --accent:#2f5fd0;--accent-bg:#eaf0fc;
+  --you:#2f5fd0;--you-bg:#eaf0fc;
+  --wait:#a15c00;--wait-bg:#fdf1de;
+  --doing:#5b45c7;--doing-bg:#efecfc;
+  --done:#2c7a4b;--done-bg:#e5f4ea;
+  --block:#b42318;--block-bg:#fdeceb;
+  --r:8px;--font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141413;--panel:#1c1c1b;--sunk:#232322;--line:#2e2e2c;--line-strong:#3c3c3a;
+  --text:#ecebe7;--muted:#a3a29c;--faint:#77766f;
+  --accent:#7da2f5;--accent-bg:#1e2a45;--you:#7da2f5;--you-bg:#1e2a45;
+  --wait:#f0b45a;--wait-bg:#3a2a12;--doing:#a898f2;--doing-bg:#2a2445;
+  --done:#6fcf97;--done-bg:#16301f;--block:#f2857b;--block-bg:#3b1a17;
+}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 var(--font);background:var(--bg);color:var(--text)}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.side{border-right:1px solid var(--line);padding:14px 10px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px;background:var(--panel)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;padding:4px 8px 14px}
+.brand .dot{width:22px;height:22px;border-radius:6px;background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:12px}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:var(--r);color:var(--muted)}
+.nav:hover{background:var(--sunk);color:var(--text)}
+.nav.on{background:var(--sunk);color:var(--text);font-weight:500}
+.nav i{font-size:17px}
+.nav .count{margin-left:auto;font-size:11px;background:var(--wait-bg);color:var(--wait);border-radius:10px;padding:0 7px;font-weight:600}
+.side h6{margin:14px 10px 4px;font-size:11px;font-weight:500;color:var(--faint);letter-spacing:.02em}
+.agent-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.main{min-width:0;padding:18px 28px 40px;max-width:1280px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px;min-height:32px}
+.crumbs{color:var(--muted);font-size:13px;display:flex;gap:6px;align-items:center}
+.crumbs a:hover{color:var(--text)}
+.crumbs b{color:var(--text);font-weight:500}
+.top .sp{flex:1}
+.search{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--r);padding:5px 10px;color:var(--faint);background:var(--panel);font-size:13px;min-width:220px}
+.kbd{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--faint);margin-left:auto}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+h2{font-size:15px;font-weight:600;margin:0}
+.sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+.card-h a.more{font-size:12px;color:var(--muted)}
+.card-h a.more:hover{color:var(--text)}
+.label{font-size:12px;color:var(--muted)}
+.bar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden;margin:3px 0 9px}
+.bar>div{height:100%;border-radius:3px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:var(--r);min-width:0}
+a.row:hover,.row.click:hover{background:var(--sunk)}
+.row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row+.row{border-top:1px solid var(--line)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:1px 8px;border-radius:10px;white-space:nowrap;font-weight:500}
+.st-todo{background:var(--sunk);color:var(--muted)}
+.st-doing{background:var(--doing-bg);color:var(--doing)}
+.st-wait{background:var(--wait-bg);color:var(--wait)}
+.st-done{background:var(--done-bg);color:var(--done)}
+.st-block{background:var(--block-bg);color:var(--block)}
+.who-user{background:var(--you-bg);color:var(--you)}
+.who-agent{background:var(--sunk);color:var(--muted)}
+.prio{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
+.prio span{width:3px;background:var(--line-strong);border-radius:1px}
+.prio span.on{background:var(--text)}
+.prio.urgent span.on{background:var(--block)}
+.lane{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.lane:first-of-type{border-top:0}
+.lane-h{display:flex;flex-direction:column;gap:2px;padding-top:4px}
+.lane-cards{display:flex;flex-wrap:wrap;gap:8px}
+.tcard{width:210px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;display:flex;flex-direction:column;gap:7px}
+.tcard:hover{border-color:var(--line-strong)}
+.tcard .tt{font-size:13px;line-height:1.35}
+.tcard .meta{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.tcard .meta .id{margin-left:auto;color:var(--faint);font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:3px 11px;font-size:12.5px;color:var(--muted)}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:4px 11px;font-size:12.5px;color:var(--muted)}
+.seg button.on{background:var(--sunk);color:var(--text);font-weight:500}
+.inbox-item{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:12px 6px;align-items:start}
+.inbox-item+.inbox-item{border-top:1px solid var(--line)}
+.ico{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-size:15px}
+.btn{border:1px solid var(--line-strong);background:var(--panel);border-radius:var(--r);padding:4px 11px;font-size:12.5px}
+.btn:hover{background:var(--sunk)}
+.btn.pri{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.pri:hover{opacity:.9}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:22px}
+.props{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.prop{display:grid;grid-template-columns:96px minmax(0,1fr);padding:6px 0;align-items:center}
+.prop .k{color:var(--muted)}
+.section{margin-top:22px}
+.section h3{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--muted)}
+.check{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+.check i{margin-top:2px}
+.tl{position:relative;padding-left:20px}
+.tl:before{content:"";position:absolute;left:6px;top:4px;bottom:4px;width:1px;background:var(--line)}
+.ev{position:relative;padding:0 0 14px}
+.ev:before{content:"";position:absolute;left:-18px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--panel);border:2px solid var(--line-strong)}
+.ev.agent:before{border-color:var(--doing)}
+.ev.user:before{border-color:var(--you)}
+.ev.sys:before{border-color:var(--faint)}
+.ev .when{font-size:11.5px;color:var(--faint)}
+.ev .what{font-size:13px}
+.ev .nest{margin-top:6px;border-left:2px solid var(--line);padding-left:10px;font-size:12.5px;color:var(--muted)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:16px 0 16px}
+.tabs a{padding:7px 12px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--text);border-color:var(--text);font-weight:500}
+.stat{background:var(--sunk);border-radius:var(--r);padding:10px 12px}
+.stat .n{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.doc{max-width:720px}
+.doc h4{margin:18px 0 6px;font-size:14px}
+.doc p,.doc li{color:var(--text)}
+.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 6px}
+.sugg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+.sugg+.sugg{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.conf{font-size:11.5px;color:var(--muted)}
+.empty{color:var(--faint);font-size:13px;padding:8px 6px}
+.demo{position:fixed;bottom:12px;right:12px;font-size:11.5px;background:var(--wait-bg);color:var(--wait);border-radius:var(--r);padding:4px 10px}
+.opps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.opp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.opp:hover,.ocat:hover{border-color:var(--line-strong)}
+.ogrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.ocat{border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;min-width:0}
+@media (max-width:900px){.ogrid{grid-template-columns:1fr 1fr}}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+pre{background:var(--sunk);border-radius:var(--r);padding:10px 12px;white-space:pre-wrap;font-size:12px;margin:0}
+@media (max-width:900px){.app{grid-template-columns:1fr}.side{display:none}.g3,.g2,.detail{grid-template-columns:1fr}.main{padding:14px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <main class="main" id="main"></main>
+</div>
+<div class="demo">Prototip · primjer podataka</div>
+<script>
+// ---------- Primjer podataka (u dodatku dolazi iz Hermes API-ja) ----------
+const AGENTS={
+  chief:{name:"Chief Manager",role:"Planira, delegira, pregleda",model:"GPT-6.2 · high",color:"#e07a2f",status:"aktivan",spent:0.18,budget:0.5},
+  learning:{name:"Learning & Mentor",role:"Roadmap, lekcije, ponavljanje",model:"medium",color:"#2c7a4b",status:"aktivan",spent:0.06,budget:0.3},
+  accountability:{name:"Accountability",role:"Ritam, check-in, podsjetnici",model:"low",color:"#a15c00",status:"aktivan",spent:0.01,budget:0.1},
+  research:{name:"Market Research",role:"Trendovi, niše, konkurencija",model:"low/medium",color:"#2f5fd0",status:"neaktivan",spent:0,budget:0.25},
+  client:{name:"Client Acquisition",role:"Leadovi, CRM, nacrti ponuda",model:"medium",color:"#b42318",status:"neaktivan",spent:0,budget:0.3},
+  career:{name:"Career & Job",role:"Oglasi, CV, intervjui",model:"medium",color:"#5b45c7",status:"neaktivan",spent:0,budget:0.3},
+  project:{name:"Project & Portfolio",role:"Briefovi, milestone-i, README",model:"medium",color:"#0f766e",status:"neaktivan",spent:0,budget:0.3},
+  business:{name:"Business & Monetization",role:"Ideje, cijene, validacija",model:"medium",color:"#9d4edd",status:"neaktivan",spent:0,budget:0.3},
+  execution:{name:"Execution",role:"Claude Code briefovi, provjera",model:"medium",color:"#6b6a65",status:"neaktivan",spent:0,budget:0.5},
+};
+const STATUS={todo:["Za rad","st-todo","ti-circle"],doing:["U toku","st-doing","ti-progress"],wait:["Čeka tebe","st-wait","ti-hand-stop"],done:["Gotovo","st-done","ti-circle-check"]};
+const PRIO={urgent:[4,"Hitno"],high:[3,"Visok"],medium:[2,"Srednji"],low:[1,"Nizak"]};
+const PROJ={MIGRATION:"Migracija",PRJ01:"Automatizacija komunikacije",LEARNING:"Učenje",PRJ03:"Portfolio"};
+const TASKS=[
+ {id:"T-MIG-001",t:"Odobri plan migracije",p:"MIGRATION",who:"user",a:null,pr:"urgent",s:"wait",reason:"Otključava kreiranje agent profila",next:"Pročitaj plan i odgovori ODOBRAVAM",desc:"Hermes Chief je provjerio okruženje i predložio plan. Ništa se ne mijenja dok ne odobriš.",ac:["Plan pročitan","Odgovoreno ODOBRAVAM ili navedene izmjene"],deps:[],doc:"D-01",kind:"approval"},
+ {id:"T-PRJ01-001",t:"Popuni brief za automatizaciju komunikacije",p:"PRJ01",who:"user",a:null,pr:"high",s:"wait",reason:"Otključava istraživanje niše",next:"Odgovori na 5 pitanja",desc:"5 pitanja: klijent, kanali, 3 ponavljajuće poruke, usluga ili proizvod, postojeći materijal.",ac:["Odgovoreno na svih 5 pitanja"],deps:[],kind:"question"},
+ {id:"T-MIG-010",t:"Provjera Hermes okruženja",p:"MIGRATION",who:"agent",a:"chief",pr:"urgent",s:"done",next:"—",desc:"Faza 0–1 iz master prompta, bez promjena konfiguracije.",ac:["Izvještaj sa stvarnim izlazima komandi","Tabela funkcija → dostupno/nije","Plan poslat korisniku"],acDone:[1,1,1],deps:[],doc:"D-01"},
+ {id:"T-LRN-001",t:"Procjena nivoa vještina",p:"LEARNING",who:"agent",a:"learning",pr:"high",s:"doing",next:"Čeka tvoje odgovore na 6 pitanja",desc:"Kratka procjena: full-stack, TypeScript, AI/automatizacija, deployment.",ac:["Nivo 1–5 po vještini sa obrazloženjem","Označeno šta je procjena","Ne traje više od 15 min"],acDone:[0,0,1],deps:[]},
+ {id:"T-USR-001",t:"Pošalji CV i URL portfolija",p:"PRJ03",who:"user",a:null,pr:"high",s:"todo",next:"Pošalji fajl i link Chiefu",desc:"Potrebni Career i Project agentu.",ac:["CV dostupan","URL upisan u memoriju"],deps:[]},
+ {id:"T-PRJ01-002",t:"Istraživanje niše: računovodstveni servisi",p:"PRJ01",who:"agent",a:"research",pr:"high",s:"todo",blocked:"T-PRJ01-001",next:"Čeka brief",desc:"Ponavljajući upiti, alati, konkurencija, cijene, kanali, GDPR.",ac:["Svaki nalaz ima izvor i datum","Pouzdanost 0–1","≥ 3 sljedeća koraka"],deps:["T-PRJ01-001"]},
+ {id:"T-MIG-011",t:"Kreiraj profile agenata i Kanban",p:"MIGRATION",who:"agent",a:"chief",pr:"high",s:"todo",blocked:"T-MIG-001",next:"Čeka odobrenje plana",desc:"chief, learning, accountability aktivni; ostali kreirani ali neaktivni.",ac:["Prompt iz AGENT_DEFINITIONS + SHARED_FOOTER","Model/effort po planu","Bez duplikata"],deps:["T-MIG-001"]},
+ {id:"T-PRJ03-001",t:"Brief za redizajn portfolija",p:"PRJ03",who:"agent",a:"project",pr:"medium",s:"todo",blocked:"T-USR-001",next:"Čeka URL sajta",desc:"Analiza postojećeg sajta i plan redizajna.",ac:["Lista sekcija","3 projekta za prikaz","Claude Code brief"],deps:["T-USR-001"]},
+ {id:"T-LRN-000",t:"Lekcija: webhookovi i LLM pozivi",p:"LEARNING",who:"user",a:null,pr:"medium",s:"done",next:"—",desc:"Današnja lekcija (25 min).",ac:["Vježba urađena","Kviz 4/5"],acDone:[1,1],deps:[],doc:"D-03"},
+];
+const DOCS=[
+ {id:"D-01",type:"Izvještaj",t:"Hermes okruženje i plan migracije",a:"chief",date:"29. nov 10:12",task:"T-MIG-010",body:`<p><b>Sažetak:</b> 14 od 17 potrebnih funkcija je dostupno. Za 3 je predložena zamjena.</p><h4>Nije dostupno</h4><ul><li>Queue za odobrenja → odobrenja preko Telegram poruka sa DA/NE, L2 akcije ostaju nacrti</li><li>Budžet po agentu → tvrdi limit kod provajdera</li><li>Višekoračni check-in u cron-u → 6 pitanja u jednoj poruci</li></ul><h4>Odluka koja se traži</h4><p>Odobri plan (T-MIG-001).</p>`},
+ {id:"D-02",type:"Brief",t:"Automatizacija komunikacije: brief (nacrt)",a:"chief",date:"28. nov 21:40",task:"T-PRJ01-001",body:`<p>Nacrt čeka tvoje odgovore. Polja: ciljna grupa, kanali, 3 ponavljajuće poruke, usluga ili proizvod, postojeći materijal.</p>`},
+ {id:"D-03",type:"Lekcija",t:"Webhookovi i LLM pozivi",a:"learning",date:"29. nov 07:00",task:"T-LRN-000",body:`<p>Objašnjenje, primjer, vježba i 4 pitanja. Trajanje: 25 min.</p>`},
+ {id:"D-04",type:"Izvještaj",t:"Večernji check-in, 28. nov",a:"accountability",date:"28. nov 21:58",body:`<p><b>Završeno:</b> pregled migration paketa. <b>Naučeno:</b> Hermes dashboard dodaci. <b>Vrijeme:</b> 5h. <b>Problem:</b> nejasan raspored 80/25/15. <b>Klijenti/poslovi:</b> ne. <b>Sjutra:</b> odobriti plan.</p>`},
+];
+const ACT={
+ chief:[
+  {w:"29. nov 10:30",type:"agent",what:"Poslao jutarnji plan na Telegram",nest:["Pročitao 9 zadataka, check-in od 28. nov","Model GPT-6.2 · high · 12.400 tokena · $0.09","Kreirao 0 novih zadataka (3 glavna već postoje)"]},
+  {w:"29. nov 10:12",type:"agent",what:"Završio T-MIG-010 i objavio izvještaj D-01",nest:["Pokrenuo 11 provjera okruženja (read-only)","Rezultat: 14/17 funkcija dostupno"]},
+  {w:"28. nov 22:05",type:"user",what:"Ti: „Prvo provjeri okruženje, ništa ne mijenjaj.“"},
+ ],
+ learning:[
+  {w:"29. nov 07:00",type:"agent",what:"Pripremio lekciju D-03",nest:["Cron prepare_learning · medium · $0.04"]},
+  {w:"28. nov 18:20",type:"agent",what:"Poslao 6 pitanja za procjenu vještina (T-LRN-001)"},
+ ],
+ accountability:[
+  {w:"28. nov 21:58",type:"agent",what:"Zabilježio check-in (D-04)"},
+  {w:"28. nov 21:45",type:"sys",what:"Cron evening_checkin pokrenut"},
+  {w:"28. nov 16:45",type:"agent",what:"Poslao fokus za drugi blok"},
+ ],
+};
+const INPUTS={
+ chief:[{w:"28. nov 22:05",t:"Prvo provjeri okruženje, ništa ne mijenjaj."},{w:"28. nov 21:30",t:"Migration package + MIGRATION_MASTER_PROMPT.md"}],
+ learning:[{w:"28. nov 18:40",t:"Fokus na AI automatizaciju za male biznise."}],
+ accountability:[{w:"28. nov 21:58",t:"Check-in odgovori (6)"}],
+};
+const SUGG=[
+ {t:"Odobri plan migracije danas",why:"Blokira 4 zadatka i 2 agenta. Bez toga sistem ne napreduje.",src:"Kanban (zavisnosti), D-01",conf:0.95,impact:"Visok",act:"Otvori zadatak",go:"#/zadatak/T-MIG-001"},
+ {t:"Riješi raspored 80/25/15 jednim odgovorom",why:"Pojavio se kao problem u check-in-u 28. nov; plan dana se ne može precizno složiti.",src:"Check-in 28. nov, OPEN_QUESTIONS Q-04",conf:0.8,impact:"Srednji",act:"Napravi zadatak"},
+ {t:"Uključi Research agenta posle 7 stabilnih dana",why:"Istraživanje niše PRJ-01 je najkraći put do prvog prihoda, ali agent je neaktivan.",src:"Ciljevi G-01, PROJECTS PRJ-01",conf:0.7,impact:"Visok",act:"Podsjeti me 6. dec"},
+ {t:"Pauziraj Supabase projekat",why:"Prazan je i ne koristi se od migracije; free projekti se ionako pauziraju.",src:"SHARED_MEMORY T-03",conf:0.6,impact:"Nizak",act:"Napravi zadatak"},
+];
+const RHYTHM=[["Projekat",50,80,"var(--doing)"],["Učenje",25,25,"var(--done)"],["Prilike / portfolio",0,15,"var(--wait)"]];
+const TOP3=["T-LRN-000","T-PRJ01-001","T-USR-001"];
+const OCAT={
+ posao:["Poslovi","ti-briefcase","career","#5b45c7"],
+ klijent:["Klijenti","ti-user-dollar","client","#b42318"],
+ trend:["Trendovi","ti-trending-up","research","#2f5fd0"],
+ biznis:["Biznis ideje","ti-building-store","business","#9d4edd"],
+ ucenje:["Učenje","ti-school","learning","#2c7a4b"],
+};
+const OSTAT={nova:["Nova","st-doing"],sacuvana:["Sačuvana","st-todo"],uradu:["U radu","st-wait"],odbacena:["Odbačena","st-block"]};
+const GOALS={G01:"Prvi prihod",G02:"Zaposlenje",G03:"Portfolio",G04:"Sopstveni proizvod"};
+const OPPS=[
+ {id:"O-101",cat:"posao",t:"Junior full-stack (TypeScript), remote EU",a:"career",date:"29. nov",src:"Oglas na sajtu firme",fit:78,goal:"G02",st:"nova",
+  why:"Tim od 6 developera, uz mentorstvo seniora. Stack: TypeScript, React, Node.",how:"Prijava sa CV-om i Personal AI OS repoom kao primjerom rada.",next:"Pregledaj nacrt prijave",gaps:["Docker u produkciji","Testiranje (Vitest)"],kind:"draft"},
+ {id:"O-102",cat:"posao",t:"Junior developer, lokalna agencija (Podgorica)",a:"career",date:"27. nov",src:"Lokalni portal za oglase",fit:64,goal:"G02",st:"sacuvana",
+  why:"Rad u kancelariji, veći klijenti, mentor je navedeni tech lead.",how:"Kratko propratno pismo sa fokusom na automatizaciju.",next:"Odluči da li se prijavljuješ",gaps:["PHP (traži se kao plus)"]},
+ {id:"O-201",cat:"klijent",t:"Računovodstveni servis: ručni podsjetnici za dokumente",a:"client",date:"28. nov",src:"Javni sajt firme + Google recenzije",fit:82,goal:"G01",st:"nova",
+  why:"Na sajtu traže da klijenti dokumente šalju mejlom do 10. u mjesecu; u recenzijama se žale na kašnjenje odgovora.",how:"Ponuda: automatski podsjetnici + status prijema dokumenata (PRJ-01).",next:"Pregledaj nacrt poruke (ne šalje se bez tebe)",kind:"draft"},
+ {id:"O-301",cat:"trend",t:"Mali biznisi traže AI odgovore na WhatsApp/Viber upite",a:"research",date:"26. nov",src:"2 industrijska izvještaja",fit:70,goal:"G01",st:"nova",recheck:true,
+  why:"Kanali poruka rastu brže od mejla kod uslužnih biznisa. Trajna prilika, ne hype (pouzdanost 0,7).",how:"Dodati WhatsApp/Viber kanal u PRJ-01 demo.",next:"Napravi zadatak za istraživanje API ograničenja"},
+ {id:"O-302",cat:"trend",t:"Rast potražnje za „AI automation“ freelancerima",a:"research",date:"22. nov",src:"Freelance platforme (broj oglasa)",fit:66,goal:"G01",st:"sacuvana",recheck:true,
+  why:"Broj oglasa raste, ali i konkurencija. Pouzdanost 0,5; treba provjeriti posle 30 dana.",how:"Profil na 1 platformi sa jasnom nišom (računovodstvo).",next:"Ponovo provjeri 22. dec"},
+ {id:"O-401",cat:"biznis",t:"Productized usluga: „Podsjetnici za računovođe“",a:"business",date:"28. nov",src:"Izvedeno iz O-201 i O-301",fit:74,goal:"G04",st:"nova",
+  why:"Ocjene 1–5: potražnja 4, prihod 3, složenost 2, vrijeme do prihoda 4, rizik 2. Procjena, nije garancija.",how:"Setup + mjesečno održavanje; validacija sa 3 servisa za 2 sedmice (≤ 50 €).",next:"Odobri plan validacije"},
+ {id:"O-501",cat:"ucenje",t:"WhatsApp Business API + webhookovi",a:"learning",date:"28. nov",src:"Veza sa O-301 i PRJ-01",fit:80,goal:"G01",st:"nova",
+  why:"Potrebno za PRJ-01 demo; traži se i u 2 oglasa za posao.",how:"3 lekcije po 25 min + mini projekat za portfolio.",next:"Dodaj u roadmap"},
+ {id:"O-502",cat:"ucenje",t:"Docker u produkciji",a:"learning",date:"29. nov",src:"Praznina iz oglasa O-101",fit:72,goal:"G02",st:"nova",
+  why:"Navodi se kao zahtjev u oglasu O-101; već koristiš Hostinger server.",how:"Deploy Hermes dashboard dodatka kao vježba.",next:"Dodaj u roadmap"},
+];
+
+// ---------- Pomoćne funkcije ----------
+const $=s=>document.querySelector(s);
+const task=id=>TASKS.find(t=>t.id===id);
+const prio=p=>`<span class="prio ${p}" title="${PRIO[p][1]}">${[1,2,3,4].map(i=>`<span class="${i<=PRIO[p][0]?"on":""}" style="height:${3+i*2}px"></span>`).join("")}</span>`;
+const st=s=>`<span class="pill ${STATUS[s][1]}"><i class="ti ${STATUS[s][2]}"></i>${STATUS[s][0]}</span>`;
+const who=t=>t.who==="user"?`<span class="pill who-user"><i class="ti ti-user"></i>Ti</span>`:`<span role="link" tabindex="0" class="pill who-agent" onclick="event.preventDefault();event.stopPropagation();location.hash='#/agent/${t.a}'"><span class="agent-dot" style="background:${AGENTS[t.a].color}"></span>${AGENTS[t.a].name.split(" ")[0]}</span>`;
+const waiting=()=>TASKS.filter(t=>t.s==="wait");
+const crumbs=(...c)=>`<div class="crumbs">${c.map((x,i)=>i<c.length-1?`<a href="${x[1]}">${x[0]}</a><i class="ti ti-chevron-right" style="font-size:12px"></i>`:`<b>${x[0]}</b>`).join("")}</div>`;
+const topbar=c=>`<div class="top">${c}<div class="sp"></div><div class="search"><i class="ti ti-search"></i>Traži zadatke, agente, dokumente<span class="kbd">/</span></div></div>`;
+const tcard=t=>`<a class="tcard" href="#/zadatak/${t.id}"><div class="tt">${t.blocked?'<i class="ti ti-lock" style="color:var(--faint)" title="Blokirano"></i> ':""}${t.t}</div><div class="meta">${prio(t.pr)}${who(t)}<span class="id">${t.id}</span></div></a>`;
+
+function side(route){
+ const on=r=>route===r||route.startsWith(r+"/")?"on":"";
+ $("#side").innerHTML=`
+ <div class="brand"><span class="dot">V</span>Personal AI OS</div>
+ <a class="nav ${route===""?"on":""}" href="#/"><i class="ti ti-layout-dashboard"></i>Pregled</a>
+ <a class="nav ${on("inbox")}" href="#/inbox"><i class="ti ti-inbox"></i>Čeka tebe<span class="count">${waiting().length}</span></a>
+ <a class="nav ${on("zadaci")}${on("zadatak")}" href="#/zadaci"><i class="ti ti-layout-kanban"></i>Zadaci</a>
+ <a class="nav ${on("dokumenti")}${on("dokument")}" href="#/dokumenti"><i class="ti ti-file-text"></i>Briefovi i izvještaji</a>
+ <a class="nav ${on("prilike")}${on("prilika")}" href="#/prilike"><i class="ti ti-sparkles"></i>Prilike<span class="count" style="background:var(--doing-bg);color:var(--doing)">${OPPS.filter(o=>o.st==="nova").length}</span></a>
+ <a class="nav ${on("prijedlozi")}" href="#/prijedlozi"><i class="ti ti-bulb"></i>Prijedlozi</a>
+ <h6>Agenti</h6>
+ ${Object.entries(AGENTS).map(([id,a])=>`<a class="nav ${route==="agent/"+id?"on":""}" href="#/agent/${id}" style="${a.status==="neaktivan"?"opacity:.55":""}"><span class="agent-dot" style="background:${a.color}"></span>${a.name}</a>`).join("")}
+ `;
+}
+
+// ---------- Stranice ----------
+function home(){
+ const w=waiting();
+ const lanes=["wait","doing","todo","done"];
+ return topbar(crumbs(["Pregled"]))+`
+ <h1>Dobro jutro, Vladane</h1><p class="sub">Nedjelja, 29. novembar · drugi blok počinje u 17:00</p>
+ <div class="grid g3">
+  <div class="card"><div class="card-h"><h2>Ritam danas</h2><span class="label">75 / 120 min</span></div>
+   ${RHYTHM.map(([n,v,m,c])=>`<div style="display:flex;justify-content:space-between;font-size:13px"><span>${n}</span><span class="label">${v} / ${m} min</span></div><div class="bar"><div style="width:${Math.round(v/m*100)}%;background:${c}"></div></div>`).join("")}
+  </div>
+  <div class="card"><div class="card-h"><h2>3 glavna zadatka</h2><span class="label">1 / 3</span></div>
+   ${TOP3.map(id=>{const t=task(id);return `<a class="row" href="#/zadatak/${id}" style="padding:6px 4px"><i class="ti ${t.s==="done"?"ti-circle-check":"ti-circle"}" style="color:${t.s==="done"?"var(--done)":"var(--faint)"}"></i><span class="t" style="${t.s==="done"?"color:var(--muted);text-decoration:line-through":""}">${t.t}</span></a>`}).join("")}
+  </div>
+  <div class="card" style="border-color:var(--wait);"><div class="card-h"><h2 style="color:var(--wait)"><i class="ti ti-hand-stop"></i> Čeka tebe</h2><a class="more" href="#/inbox">Sve (${w.length}) →</a></div>
+   ${w.map(t=>`<a class="row" href="#/zadatak/${t.id}" style="padding:6px 4px;align-items:flex-start"><div style="min-width:0"><div class="t">${t.t}</div><div class="label">→ ${t.reason}</div></div></a>`).join("")}
+  </div>
+ </div>
+
+ <div class="card" style="margin-top:14px"><div class="card-h"><h2>Tabla</h2><div class="legend"><span><i class="ti ti-lock"></i> blokirano</span><span>${prio("high")} prioritet</span><a class="more" href="#/zadaci">Otvori tablu →</a></div></div>
+  ${lanes.map(s=>{const it=TASKS.filter(t=>t.s===s);return `<div class="lane"><div class="lane-h">${st(s)}<span class="label">${it.length} zadataka</span></div><div class="lane-cards">${it.length?it.map(tcard).join(""):'<div class="empty">Prazno</div>'}</div></div>`}).join("")}
+ </div>
+
+ <div class="card" style="margin-top:14px"><div class="card-h"><h2>Nove prilike</h2><a class="more" href="#/prilike">Sve prilike →</a></div>
+  <div class="ogrid">${Object.entries(OCAT).map(([k,c])=>{const n=OPPS.filter(o=>o.cat===k&&o.st==="nova");const best=n.sort((a,b)=>b.fit-a.fit)[0];return `<a class="ocat" href="${best?"#/prilika/"+best.id:"#/prilike"}" onclick="OF='${k}'"><div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)"><i class="ti ${c[1]}" style="color:${c[3]}"></i>${c[0]}<span style="margin-left:auto;font-weight:600;color:var(--text)">${n.length}</span></div><div style="font-size:13px;margin-top:6px;line-height:1.35">${best?best.t:'<span class="label">Ništa novo</span>'}</div></a>`}).join("")}</div>
+ </div>
+
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card"><div class="card-h"><h2>Šta su agenti radili</h2><span class="label">zadnja 24h</span></div>
+   ${Object.entries(ACT).flatMap(([a,evs])=>evs.filter(e=>e.type==="agent").slice(0,2).map(e=>({a,e}))).map(({a,e})=>`<a class="row" href="#/agent/${a}"><span class="agent-dot" style="background:${AGENTS[a].color}"></span><span class="t">${e.what}</span><span class="label">${e.w.split(" ").slice(-1)}</span></a>`).join("")}
+  </div>
+  <div class="card"><div class="card-h"><h2>Prijedlozi</h2><a class="more" href="#/prijedlozi">Svi →</a></div>
+   ${SUGG.slice(0,2).map(s=>`<a class="row" href="#/prijedlozi" style="align-items:flex-start"><i class="ti ti-bulb" style="color:var(--wait);margin-top:3px"></i><div style="min-width:0"><div>${s.t}</div><div class="label">${s.why}</div></div></a>`).join("")}
+   <div class="card-h" style="margin:12px 0 4px"><h2>Novi dokumenti</h2><a class="more" href="#/dokumenti">Svi →</a></div>
+   ${DOCS.slice(0,3).map(d=>`<a class="row" href="#/dokument/${d.id}"><span class="tag">${d.type}</span><span class="t">${d.t}</span></a>`).join("")}
+  </div>
+ </div>`;
+}
+
+let F={who:"all",p:"all",view:"board"};
+function tasks(){
+ const list=TASKS.filter(t=>(F.who==="all"||t.who===F.who)&&(F.p==="all"||t.p===F.p));
+ const ch=(k,v,l)=>`<button class="chip ${F[k]===v?"on":""}" onclick="F.${k}='${v}';render()">${l}</button>`;
+ const body=F.view==="board"
+  ? ["wait","doing","todo","done"].map(s=>{const it=list.filter(t=>t.s===s);return `<div class="lane"><div class="lane-h">${st(s)}<span class="label">${it.length}</span></div><div class="lane-cards">${it.length?it.map(tcard).join(""):'<div class="empty">Prazno</div>'}</div></div>`}).join("")
+  : list.map(t=>`<a class="row" href="#/zadatak/${t.id}">${prio(t.pr)}<span class="label mono" style="width:86px">${t.id}</span><span class="t">${t.blocked?'<i class="ti ti-lock" style="color:var(--faint)"></i> ':""}${t.t}</span><span class="label">${PROJ[t.p]}</span>${who(t)}${st(t.s)}</a>`).join("");
+ return topbar(crumbs(["Pregled","#/"],["Zadaci"]))+`
+ <h1>Zadaci</h1><p class="sub">${list.length} od ${TASKS.length} zadataka</p>
+ <div class="toolbar">
+  <div class="seg"><button class="${F.view==="board"?"on":""}" onclick="F.view='board';render()"><i class="ti ti-layout-rows"></i> Tabla</button><button class="${F.view==="list"?"on":""}" onclick="F.view='list';render()"><i class="ti ti-list"></i> Lista</button></div>
+  <div class="chips">${ch("who","all","Svi")}${ch("who","user","Moji")}${ch("who","agent","Agenti")}</div>
+  <div class="chips">${ch("p","all","Svi projekti")}${Object.entries(PROJ).map(([k,v])=>ch("p",k,v)).join("")}</div>
+ </div>
+ <div class="card">${body||'<div class="empty">Nema zadataka za ovaj filter.</div>'}</div>`;
+}
+
+function taskPage(id){
+ const t=task(id); if(!t) return notFound();
+ const evs=(t.a&&ACT[t.a]||[]).filter(e=>e.what.includes(t.id)||t.id==="T-MIG-010");
+ return topbar(crumbs(["Pregled","#/"],["Zadaci","#/zadaci"],[t.id]))+`
+ <div class="detail"><div>
+  <h1>${t.t}</h1><p class="sub">${PROJ[t.p]}</p>
+  ${t.s==="wait"?`<div class="card" style="border-color:var(--wait);background:var(--wait-bg);margin-bottom:16px"><div style="font-weight:600;color:var(--wait)">${t.kind==="approval"?"Treba tvoje odobrenje":"Treba tvoj odgovor"}</div><div style="color:var(--wait);font-size:13px;margin:2px 0 10px">Otključava: ${t.reason}</div><div style="display:flex;gap:8px">${t.kind==="approval"?'<button class="btn pri">Odobri</button><button class="btn">Traži izmjene</button>':'<button class="btn pri">Odgovori</button>'}</div></div>`:""}
+  <div class="section"><h3>Opis</h3><div>${t.desc}</div></div>
+  <div class="section"><h3>Kriterijumi prihvatanja</h3>${t.ac.map((c,i)=>{const d=t.acDone&&t.acDone[i];return `<div class="check"><i class="ti ${d?"ti-square-check":"ti-square"}" style="color:${d?"var(--done)":"var(--faint)"}"></i>${c}</div>`}).join("")}</div>
+  <div class="section"><h3>Sljedeći korak</h3><div>${t.next}</div></div>
+  ${t.deps.length?`<div class="section"><h3>Zavisi od</h3>${t.deps.map(d=>`<a class="row" href="#/zadatak/${d}">${st(task(d).s)}<span class="t">${task(d).t}</span><span class="label mono">${d}</span></a>`).join("")}</div>`:""}
+  ${t.doc?`<div class="section"><h3>Dokumenti</h3><a class="row" href="#/dokument/${t.doc}"><span class="tag">${DOCS.find(d=>d.id===t.doc).type}</span><span class="t">${DOCS.find(d=>d.id===t.doc).t}</span></a></div>`:""}
+  <div class="section"><h3>Aktivnost</h3>${evs.length?`<div class="tl">${evs.map(ev).join("")}</div>`:'<div class="empty">Još nema aktivnosti.</div>'}</div>
+ </div>
+ <div><div class="card props">
+  <div class="prop"><span class="k">Status</span><span>${st(t.s)}</span></div>
+  <div class="prop"><span class="k">Prioritet</span><span>${prio(t.pr)} ${PRIO[t.pr][1]}</span></div>
+  <div class="prop"><span class="k">Radi</span><span>${who(t)}</span></div>
+  <div class="prop"><span class="k">Projekat</span><span>${PROJ[t.p]}</span></div>
+  <div class="prop"><span class="k">ID</span><span class="mono">${t.id}</span></div>
+  ${t.blocked?`<div class="prop"><span class="k">Blokira ga</span><a href="#/zadatak/${t.blocked}" class="mono" style="color:var(--accent)">${t.blocked}</a></div>`:""}
+ </div></div></div>`;
+}
+const ev=e=>`<div class="ev ${e.type}"><div class="when">${e.w}</div><div class="what">${e.what}</div>${e.nest?`<div class="nest">${e.nest.map(n=>`<div>${n}</div>`).join("")}</div>`:""}</div>`;
+
+function inbox(){
+ const w=waiting();
+ return topbar(crumbs(["Pregled","#/"],["Čeka tebe"]))+`
+ <h1>Čeka tebe</h1><p class="sub">Odobrenja i pitanja agenata. Uz svako piše šta tvoj odgovor otključava.</p>
+ <div class="card">${w.length?w.map(t=>`<div class="inbox-item"><div class="ico" style="background:var(--wait-bg);color:var(--wait)"><i class="ti ${t.kind==="approval"?"ti-shield-check":"ti-message-question"}"></i></div>
+ <div style="min-width:0"><a href="#/zadatak/${t.id}" style="font-weight:500">${t.t}</a><div class="label">Otključava: ${t.reason} · ${PROJ[t.p]} · <span class="mono">${t.id}</span></div></div>
+ <div style="display:flex;gap:6px">${t.kind==="approval"?'<button class="btn pri">Odobri</button><button class="btn">Detalji</button>':'<button class="btn pri">Odgovori</button>'}</div></div>`).join(""):'<div class="empty">Ništa ne čeka na tebe.</div>'}</div>`;
+}
+
+let DF="Svi";
+function docs(){
+ const types=["Svi","Brief","Izvještaj","Lekcija","Istraživanje"];
+ const list=DOCS.filter(d=>DF==="Svi"||d.type===DF);
+ return topbar(crumbs(["Pregled","#/"],["Briefovi i izvještaji"]))+`
+ <h1>Briefovi i izvještaji</h1><p class="sub">Sve što su agenti napisali: briefovi, izvještaji, lekcije i istraživanja.</p>
+ <div class="toolbar"><div class="chips">${types.map(x=>`<button class="chip ${DF===x?"on":""}" onclick="DF='${x}';render()">${x}</button>`).join("")}</div></div>
+ <div class="card">${list.length?list.map(d=>`<a class="row" href="#/dokument/${d.id}"><span class="tag" style="width:72px;text-align:center">${d.type}</span><span class="t">${d.t}</span><span class="label"><span class="agent-dot" style="background:${AGENTS[d.a].color}"></span> ${AGENTS[d.a].name}</span><span class="label" style="width:96px;text-align:right">${d.date}</span></a>`).join(""):'<div class="empty">Još nema dokumenata ovog tipa.</div>'}</div>`;
+}
+function docPage(id){
+ const d=DOCS.find(x=>x.id===id); if(!d) return notFound();
+ return topbar(crumbs(["Pregled","#/"],["Briefovi i izvještaji","#/dokumenti"],[d.id]))+`
+ <div class="doc"><span class="tag">${d.type}</span><h1 style="margin-top:8px">${d.t}</h1>
+ <p class="sub"><a href="#/agent/${d.a}"><span class="agent-dot" style="background:${AGENTS[d.a].color}"></span> ${AGENTS[d.a].name}</a> · ${d.date}${d.task?` · zadatak <a class="mono" style="color:var(--accent)" href="#/zadatak/${d.task}">${d.task}</a>`:""}</p>
+ <div class="card">${d.body}</div></div>`;
+}
+
+let AT="aktivnost";
+function agentPage(id){
+ const a=AGENTS[id]; if(!a) return notFound();
+ const mine=TASKS.filter(t=>t.a===id);
+ const myDocs=DOCS.filter(d=>d.a===id);
+ const tab=(k,l)=>`<a href="javascript:void 0" class="${AT===k?"on":""}" onclick="AT='${k}';render()">${l}</a>`;
+ let body="";
+ if(AT==="aktivnost") body=(ACT[id]||[]).length?`<div class="tl">${ACT[id].map(ev).join("")}</div>`:'<div class="empty">Agent još nije radio.</div>';
+ if(AT==="unosi") body=(INPUTS[id]||[]).length?(INPUTS[id]).map(i=>`<div class="row"><i class="ti ti-user" style="color:var(--you)"></i><span class="t">${i.t}</span><span class="label">${i.w}</span></div>`).join(""):'<div class="empty">Još mu ništa nijesi poslao.</div>';
+ if(AT==="zadaci") body=mine.length?mine.map(t=>`<a class="row" href="#/zadatak/${t.id}">${prio(t.pr)}<span class="t">${t.t}</span>${st(t.s)}</a>`).join(""):'<div class="empty">Nema zadataka.</div>';
+ if(AT==="rezultati") body=myDocs.length?myDocs.map(d=>`<a class="row" href="#/dokument/${d.id}"><span class="tag">${d.type}</span><span class="t">${d.t}</span><span class="label">${d.date}</span></a>`).join(""):'<div class="empty">Nema dokumenata.</div>';
+ if(AT==="podesavanja") body=`<div class="props"><div class="prop"><span class="k">Model</span><span>${a.model}</span></div><div class="prop"><span class="k">Dnevni budžet</span><span>$${a.budget.toFixed(2)}</span></div><div class="prop"><span class="k">Dozvole</span><span>L1 samostalno · L2/L3 uz odobrenje</span></div></div><div class="section"><h3>System prompt (samo čitanje)</h3><pre>You are ${a.name} of Vladan's Personal AI OS…\n[+ SHARED_FOOTER]</pre></div>`;
+ return topbar(crumbs(["Pregled","#/"],["Agenti"],[a.name]))+`
+ <div style="display:flex;align-items:center;gap:12px"><span class="ico" style="background:${a.color};color:#fff;width:40px;height:40px;font-size:18px"><i class="ti ti-robot"></i></span>
+ <div><h1 style="margin:0">${a.name}</h1><div class="label">${a.role} · ${a.model}</div></div><div class="sp" style="flex:1"></div>
+ <span class="pill ${a.status==="aktivan"?"st-done":"st-todo"}">${a.status}</span><button class="btn">${a.status==="aktivan"?"Pauziraj":"Aktiviraj"}</button></div>
+ <div class="grid g3" style="margin-top:16px;grid-template-columns:repeat(4,minmax(0,1fr))">
+  <div class="stat"><div class="label">Otvoreni zadaci</div><div class="n">${mine.filter(t=>t.s!=="done").length}</div></div>
+  <div class="stat"><div class="label">Završeno</div><div class="n">${mine.filter(t=>t.s==="done").length}</div></div>
+  <div class="stat"><div class="label">Dokumenti</div><div class="n">${myDocs.length}</div></div>
+  <div class="stat"><div class="label">Potrošnja danas</div><div class="n">$${a.spent.toFixed(2)}</div><div class="bar" style="margin:4px 0 0"><div style="width:${Math.round(a.spent/a.budget*100)}%;background:var(--text)"></div></div></div>
+ </div>
+ <div class="tabs">${tab("aktivnost","Aktivnost")}${tab("unosi","Tvoji unosi")}${tab("zadaci","Zadaci")}${tab("rezultati","Rezultati")}${tab("podesavanja","Podešavanja")}</div>
+ <div class="card">${body}</div>`;
+}
+
+function suggestions(){
+ return topbar(crumbs(["Pregled","#/"],["Prijedlozi"]))+`
+ <h1>Prijedlozi</h1><p class="sub">Chief ih pravi iz zadataka, check-in-ova, ciljeva i dokumenata. Uz svaki piše na osnovu čega je nastao.</p>
+ <div class="card">${SUGG.map(s=>`<div class="sugg"><div><div style="font-weight:500">${s.t}</div><div style="margin:2px 0 6px">${s.why}</div>
+ <div class="conf"><i class="ti ti-database"></i> ${s.src} · sigurnost ${Math.round(s.conf*100)}% · uticaj ${s.impact}</div></div>
+ <div style="display:flex;gap:6px">${s.go?`<a class="btn pri" href="${s.go}">${s.act}</a>`:`<button class="btn pri">${s.act}</button>`}<button class="btn">Odbaci</button></div></div>`).join("")}</div>`;
+}
+let OF="sve",OS="aktivne";
+const fitBar=f=>`<span title="Uklapanje ${f}/100" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)"><span class="bar" style="width:48px;margin:0"><div style="width:${f}%;background:${f>=75?"var(--done)":f>=60?"var(--wait)":"var(--faint)"}"></div></span>${f}</span>`;
+const ocard=o=>{const c=OCAT[o.cat];return `<a class="opp" href="#/prilika/${o.id}">
+ <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)"><i class="ti ${c[1]}" style="color:${c[3]}"></i>${c[0]}<span class="pill ${OSTAT[o.st][1]}" style="margin-left:auto">${OSTAT[o.st][0]}</span></div>
+ <div style="font-weight:500;line-height:1.35">${o.t}</div>
+ <div class="label" style="flex:1">${o.why}</div>
+ <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${fitBar(o.fit)}<span class="tag">${GOALS[o.goal]}</span>${o.recheck?'<span class="tag" style="color:var(--wait);border-color:var(--wait)"><i class="ti ti-refresh"></i> provjeriti</span>':""}<span class="label" style="margin-left:auto">${o.date}</span></div>
+ <div style="font-size:12.5px;border-top:1px solid var(--line);padding-top:8px"><span class="label">Sljedeće:</span> ${o.next}</div></a>`};
+function opps(){
+ const list=OPPS.filter(o=>(OF==="sve"||o.cat===OF)&&(OS==="sve"||(OS==="aktivne"?o.st!=="odbacena":o.st===OS))).sort((a,b)=>(a.st==="nova"?0:1)-(b.st==="nova"?0:1)||b.fit-a.fit);
+ const cnt=k=>OPPS.filter(o=>(k==="sve"||o.cat===k)&&o.st==="nova").length;
+ return topbar(crumbs(["Pregled","#/"],["Prilike"]))+`
+ <h1>Prilike</h1><p class="sub">Šta su agenti našli: poslovi, potencijalni klijenti, trendovi, biznis ideje i teme za učenje. Sortirano po tome koliko se uklapa u tvoje ciljeve.</p>
+ <div class="toolbar">
+  <div class="seg">${[["sve","Sve","ti-layout-grid"],...Object.entries(OCAT).map(([k,c])=>[k,c[0],c[1]])].map(([k,l,i])=>`<button class="${OF===k?"on":""}" onclick="OF='${k}';render()"><i class="ti ${i}"></i> ${l}${cnt(k)?` <span class="label">${cnt(k)}</span>`:""}</button>`).join("")}</div>
+  <div class="chips">${[["aktivne","Aktivne"],["nova","Nove"],["sacuvana","Sačuvane"],["uradu","U radu"],["odbacena","Odbačene"]].map(([k,l])=>`<button class="chip ${OS===k?"on":""}" onclick="OS='${k}';render()">${l}</button>`).join("")}</div>
+ </div>
+ <div class="legend" style="margin-bottom:12px"><span>${fitBar(80)} uklapanje u tvoje vještine i ciljeve (0–100)</span><span><span class="tag" style="color:var(--wait);border-color:var(--wait)"><i class="ti ti-refresh"></i> provjeriti</span> podatak stari, treba ponovo provjeriti</span></div>
+ ${list.length?`<div class="opps">${list.map(ocard).join("")}</div>`:'<div class="card empty">Nema prilika za ovaj filter.</div>'}`;
+}
+function oppPage(id){
+ const o=OPPS.find(x=>x.id===id); if(!o) return notFound();
+ const c=OCAT[o.cat]; const ag=AGENTS[o.a];
+ const rel=OPPS.filter(x=>x.id!==o.id&&(x.goal===o.goal)).slice(0,3);
+ return topbar(crumbs(["Pregled","#/"],["Prilike","#/prilike"],[o.id]))+`
+ <div class="detail"><div>
+  <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)"><i class="ti ${c[1]}" style="color:${c[3]}"></i>${c[0]}</div>
+  <h1 style="margin-top:4px">${o.t}</h1>
+  <p class="sub">Pronašao <a href="#/agent/${o.a}"><span class="agent-dot" style="background:${ag.color}"></span> ${ag.name}</a> · ${o.date} · izvor: ${o.src}</p>
+  ${o.recheck?`<div class="card" style="background:var(--wait-bg);border-color:var(--wait);color:var(--wait);font-size:13px;margin-bottom:14px"><i class="ti ti-refresh"></i> Podatak zavisi od vremena. Provjeri ga ponovo prije odluke.</div>`:""}
+  <div class="section"><h3>Šta je pronađeno i zašto je bitno</h3><div>${o.why}</div></div>
+  <div class="section"><h3>Kako da iskoristiš</h3><div>${o.how}</div></div>
+  ${o.gaps?`<div class="section"><h3>Šta ti nedostaje</h3>${o.gaps.map(g=>`<div class="check"><i class="ti ti-point" style="color:var(--wait)"></i>${g} <a class="label" style="margin-left:6px;color:var(--accent)" href="#/prilike" onclick="OF='ucenje'">→ prilike za učenje</a></div>`).join("")}</div>`:""}
+  <div class="section"><h3>Sljedeći korak</h3><div>${o.next}</div>
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri">${o.kind==="draft"?"Pregledaj nacrt":"Napravi zadatak"}</button><button class="btn">Sačuvaj za kasnije</button><button class="btn">Odbaci</button></div>
+   ${o.kind==="draft"?'<div class="label" style="margin-top:8px"><i class="ti ti-lock"></i> Ništa se ne šalje bez tvog odobrenja (L2).</div>':""}
+  </div>
+  ${rel.length?`<div class="section"><h3>Povezane prilike · ${GOALS[o.goal]}</h3>${rel.map(r=>`<a class="row" href="#/prilika/${r.id}"><i class="ti ${OCAT[r.cat][1]}" style="color:${OCAT[r.cat][3]}"></i><span class="t">${r.t}</span>${fitBar(r.fit)}</a>`).join("")}</div>`:""}
+ </div>
+ <div><div class="card props">
+  <div class="prop"><span class="k">Status</span><span><span class="pill ${OSTAT[o.st][1]}">${OSTAT[o.st][0]}</span></span></div>
+  <div class="prop"><span class="k">Uklapanje</span><span>${fitBar(o.fit)}</span></div>
+  <div class="prop"><span class="k">Cilj</span><span>${GOALS[o.goal]}</span></div>
+  <div class="prop"><span class="k">Agent</span><a href="#/agent/${o.a}">${ag.name}</a></div>
+  <div class="prop"><span class="k">Pronađeno</span><span>${o.date}</span></div>
+  <div class="prop"><span class="k">ID</span><span class="mono">${o.id}</span></div>
+ </div></div></div>`;
+}
+const notFound=()=>topbar(crumbs(["Pregled","#/"],["Nije pronađeno"]))+`<div class="empty">Ova stranica ne postoji.</div>`;
+
+function render(){
+ const r=(location.hash||"#/").slice(2);
+ const [p,arg]=r.split("/");
+ if(p!=="agent") AT=AT;
+ side(r);
+ const html={"":home,inbox,zadaci:tasks,prijedlozi:suggestions,dokumenti:docs,prilike:opps}[p];
+ $("#main").innerHTML=html?html():p==="zadatak"?taskPage(arg):p==="agent"?agentPage(arg):p==="dokument"?docPage(arg):p==="prilika"?oppPage(arg):notFound();
+}
+let lastAgent=null;
+addEventListener("hashchange",()=>{const r=location.hash.slice(2);if(r.startsWith("agent/")&&r!==lastAgent){AT="aktivnost";lastAgent=r}render();scrollTo(0,0)});
+render();
+</script>
+</body>
+</html>
