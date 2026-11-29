@@ -3,14 +3,14 @@
   "userAssignees": ["user", "vladan"],
   "goals": { "G01": "Prvi prihod", "G02": "Zaposlenje", "G03": "Portfolio", "G04": "Sopstveni proizvod" },
   "agents": {
-    "chief": { "label": "Chief Manager", "role": "Planira, delegira, pregleda", "model": "GPT-6.2 · high", "color": "#e07a2f" },
-    "learning": { "label": "Learning & Mentor", "role": "Roadmap, lekcije, ponavljanje", "model": "medium", "color": "#2c7a4b" },
-    "accountability": { "label": "Accountability", "role": "Ritam, check-in, podsjetnici", "model": "low", "color": "#b7791f" },
-    "research": { "label": "Market Research", "role": "Trendovi, niše, konkurencija", "model": "low/medium", "color": "#2f5fd0", "active": false },
-    "client": { "label": "Client Acquisition", "role": "Leadovi, CRM, nacrti ponuda", "model": "medium", "color": "#c2410c", "active": false },
-    "career": { "label": "Career & Job", "role": "Oglasi, CV, intervjui", "model": "medium", "color": "#5b45c7", "active": false },
-    "project": { "label": "Project & Portfolio", "role": "Briefovi, milestone-i, README", "model": "medium", "color": "#0f766e", "active": false },
-    "business": { "label": "Business & Monetization", "role": "Ideje, cijene, validacija", "model": "medium", "color": "#9d4edd", "active": false },
-    "execution": { "label": "Execution", "role": "Claude Code briefovi, provjera", "model": "medium", "color": "#6b6a65", "active": false }
+    "default": { "label": "Chief Manager", "role": "Planira, delegira, pregleda", "model": "gpt-6.2-sol", "color": "#e07a2f" },
+    "learning": { "label": "Learning & Mentor", "role": "Roadmap, lekcije, ponavljanje", "model": "gpt-6.2-sol", "color": "#2c7a4b" },
+    "accountability": { "label": "Accountability", "role": "Ritam, check-in, podsjetnici", "model": "gpt-6.2-sol", "color": "#b7791f" },
+    "research": { "label": "Market Research", "role": "Trendovi, niše, konkurencija", "model": "gpt-6.2-sol", "color": "#2f5fd0" },
+    "client": { "label": "Client Acquisition", "role": "Leadovi, CRM, nacrti ponuda", "model": "gpt-6.2-sol", "color": "#c2410c" },
+    "career": { "label": "Career & Job", "role": "Oglasi, CV, intervjui", "model": "gpt-6.2-sol", "color": "#5b45c7" },
+    "project": { "label": "Project & Portfolio", "role": "Briefovi, milestone-i, README", "model": "gpt-6.2-sol", "color": "#0f766e" },
+    "business": { "label": "Business & Monetization", "role": "Ideje, cijene, validacija", "model": "gpt-6.2-sol", "color": "#9d4edd" },
+    "execution": { "label": "Execution", "role": "Claude Code briefovi, provjera", "model": "gpt-6.2-sol", "color": "#6b6a65" }
   }
 }

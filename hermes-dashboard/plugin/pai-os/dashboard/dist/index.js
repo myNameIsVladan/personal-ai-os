@@ -200,6 +200,12 @@
       h("div", { className: "sp" }),
       props.right || null);
   }
+  var CHECKIN_LABEL = { complete: ["Kompletan", "st-done"], partial: ["Djelimičan", "st-wait"], pending: ["Čeka odgovore", "st-todo"], no_data: ["Nema podataka", "st-todo"] };
+  function CheckinPill(props) { var c = CHECKIN_LABEL[props.status] || [props.status, "st-todo"]; return h("span", { className: "pill " + c[1] }, c[0]); }
+  var CHECKIN_QUESTIONS = ["Šta si danas završio?", "Šta si naučio?", "Koliko si vremena radio?", "Šta ti je predstavljalo problem?", "Jesi li kontaktirao klijente ili se prijavio za posao?", "Šta želiš da nastaviš sjutra?"];
+  var PROJECT_STATUS = { needs_input: ["Čeka tvoj unos", "st-wait"], historical_local: ["Arhiva", "st-todo"], not_started: ["Nije započet", "st-todo"], assumption: ["Pretpostavka", "st-todo"], active: ["Aktivan", "st-doing"], done: ["Završen", "st-done"] };
+  function Pill(props) { var map = props.map || {}; var c = map[props.status] || [props.status, "st-todo"]; return h("span", { className: "pill " + c[1] }, c[0]); }
+
   function Empty(props) { return h("div", { className: "empty" }, props.children); }
   function ErrorBox(props) { return props.error ? h("div", { className: "err" }, props.error) : null; }
 
@@ -226,12 +232,34 @@
   // ---------------------------------------------------------------------------
   // Data
   // ---------------------------------------------------------------------------
+  /** Registry entities ({id, status, version, data}) → flat objects the pages use; keeps the raw lists too. */
+  function flatEntity(e) { return Object.assign({}, e.data || {}, { id: e.id, status: e.status, version: e.version, updated_at: e.updated_at }); }
+  function normalizeSummary(s) {
+    s = s || {};
+    return {
+      raw: s,
+      config: s.config || {},
+      registryError: s.registryError || "",
+      writerSupportsStatus: !!s.writerSupportsStatus,
+      goals: (s.goals || []).map(flatEntity),
+      projects: (s.projects || []).map(flatEntity),
+      decisions: (s.decisions || []).map(flatEntity),
+      policy: ((s.policys || [])[0] || null) ? flatEntity(s.policys[0]) : null,
+      opportunities: (s.opportunitys || []).map(flatEntity),
+      suggestions: (s.suggestions || []).map(flatEntity),
+      docs: (s.documents || []).map(function (e) { var d = flatEntity(e); d.date = d.date || e.updated_at; d.type = d.type || "Dokument"; d.title = d.title || e.id; return d; }),
+      daily: s.daily || null,
+      checkins: s.checkins || [],
+      profile: s.profile || null,
+    };
+  }
+
   function useData() {
     var s = useState({ loading: true, board: null, boards: [], pai: null, boardErr: "", paiErr: "", at: null });
     var state = s[0], setState = s[1];
     var load = useCallback(async function () {
       var pai = null, paiErr = "";
-      try { pai = await getJSON(PAI + "/summary"); }
+      try { pai = normalizeSummary(await getJSON(PAI + "/summary")); }
       catch (e) { paiErr = "pai-os API nije dostupan (" + errText(e) + "). Restartuj `hermes dashboard` posle instalacije."; }
       if (!BOARD && pai && pai.config && pai.config.defaultBoard) BOARD = String(pai.config.defaultBoard);
       var r = await Promise.allSettled([getJSON(kb("/board")), getJSON(KANBAN + "/boards")]);
@@ -274,7 +302,12 @@
   // Pages
   // ---------------------------------------------------------------------------
   function HomePage(props) {
-    var ctx = props.ctx, tasks = ctx.tasks, today = (ctx.pai && ctx.pai.today) || null;
+    var ctx = props.ctx, tasks = ctx.tasks;
+    var daily = (ctx.pai && ctx.pai.daily) || {};
+    var plan = daily.plan, next = daily.next_step;
+    var priorities = (plan && plan.data && Array.isArray(plan.data.priorities)) ? plan.data.priorities : [];
+    var planStale = plan && daily.today && plan.day !== daily.today;
+    var lastCheckin = ((ctx.pai && ctx.pai.checkins) || [])[0];
     var wait = tasks.filter(function (t) { return t._lane === "wait"; });
     var opps = (ctx.pai && ctx.pai.opportunities) || [];
     var sugg = ((ctx.pai && ctx.pai.suggestions) || []).filter(function (x) { return (x.status || "nova") === "nova"; });
@@ -283,32 +316,31 @@
     var name = (ctx.cfg && ctx.cfg.userName) || "";
     var hour = now.getHours();
     var greet = hour < 12 ? "Dobro jutro" : hour < 18 ? "Dobar dan" : "Dobro veče";
-    var rhythm = (today && today.rhythm) || [];
-    var top3 = (today && today.top3) || [];
     var recent = tasks.filter(function (t) { return t.latest_summary && t.assignee && !isUserTask(t, ctx.cfg); }).slice(0, 6);
 
     return h(Fragment, null,
       h(Crumbs, { items: [["Pregled"]] }),
       h("h1", null, greet + (name ? ", " + name : "")),
-      h("p", { className: "sub" }, DAYS[now.getDay()] + ", " + now.getDate() + ". " + MONTHS_LONG[now.getMonth()] + (today && today.note ? " · " + today.note : "")),
+      h("p", { className: "sub" }, DAYS[now.getDay()] + ", " + now.getDate() + ". " + MONTHS_LONG[now.getMonth()]),
       h("div", { className: "grid g3" },
         h("div", { className: "card" },
-          h("div", { className: "card-h" }, h("h2", null, "Ritam danas"),
-            rhythm.length ? h("span", { className: "label" }, rhythm.reduce(function (a, r) { return a + (Number(r.done) || 0); }, 0) + " / " + rhythm.reduce(function (a, r) { return a + (Number(r.target) || 0); }, 0) + " min") : null),
-          rhythm.length ? rhythm.map(function (r, i) {
-            var pct = r.target ? Math.min(100, Math.round((Number(r.done) || 0) / r.target * 100)) : 0;
-            return h(Fragment, { key: i },
-              h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 13 } }, h("span", null, r.label), h("span", { className: "label" }, (Number(r.done) || 0) + " / " + r.target + " min")),
-              h("div", { className: "bar" }, h("div", { style: { width: pct + "%", background: ["var(--p-doing)", "var(--p-done)", "var(--p-wait)"][i % 3] } })));
-          }) : h(Empty, null, "Nema podataka za danas. Accountability agent upisuje today.json.")),
+          h("div", { className: "card-h" }, h("h2", null, "Plan dana"),
+            plan ? h("span", { className: "label" }, planStale ? "plan od " + fmtDate(plan.day) : (plan.delivery === "sent" ? "poslat 10:30" : "jutarnji plan")) : null),
+          priorities.length ? priorities.slice(0, 3).map(function (p, i) {
+            return h("div", { key: i, style: { padding: "6px 0", borderTop: i ? "1px solid var(--p-line)" : "0" } },
+              h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
+                h("span", { className: "pill " + ["st-doing", "st-done", "st-wait"][i % 3] }, (p.minutes ? p.minutes + " min" : "") + (p.category ? " · " + p.category : "")),
+                p.window ? h("span", { className: "label" }, p.window) : null),
+              h("div", { style: { fontSize: 13, marginTop: 3, lineHeight: 1.35 } }, p.title),
+              p.why ? h("div", { className: "label" }, p.why) : null);
+          }) : h(Empty, null, plan ? "Plan nema prioritete." : "Jutarnji plan (A-02) još nije zabilježen u evidenciji.")),
         h("div", { className: "card" },
-          h("div", { className: "card-h" }, h("h2", null, "Glavni zadaci"),
-            top3.length ? h("span", { className: "label" }, top3.filter(function (x) { return x.done; }).length + " / " + top3.length) : null),
-          top3.length ? top3.map(function (x, i) {
-            return h("button", { key: i, className: "row" + (x.taskId ? " click" : ""), style: { padding: "6px 4px" }, onClick: x.taskId ? function () { ctx.go("task", x.taskId); } : undefined },
-              h("span", { style: { color: x.done ? "var(--p-done)" : "var(--p-faint)" } }, x.done ? "✓" : "○"),
-              h("span", { className: "t", style: x.done ? { color: "var(--p-muted)", textDecoration: "line-through" } : null }, x.title));
-          }) : h(Empty, null, "Chief još nije poslao jutarnji plan.")),
+          h("div", { className: "card-h" }, h("h2", null, "Naredni korak"), next ? h("span", { className: "label" }, "17:00" + (next.day !== daily.today ? " · " + fmtDate(next.day) : "")) : null),
+          next && next.data && next.data.text ? h("div", { style: { fontSize: 13 } }, next.data.text) : h(Empty, null, "Još nema koraka za 17:00."),
+          h("div", { className: "card-h", style: { margin: "14px 0 6px" } }, h("h2", null, "Check-in"), h("button", { className: "more", onClick: function () { ctx.go("checkins"); } }, "Svi →")),
+          lastCheckin ? h("button", { className: "row click", style: { padding: "4px" }, onClick: function () { ctx.go("checkins"); } },
+            h("span", { className: "t" }, fmtDate(lastCheckin.day)), h(CheckinPill, { status: lastCheckin.status }),
+            h("span", { className: "label" }, Object.keys(lastCheckin.answers || {}).length + "/6")) : h(Empty, null, "Nema check-in zapisa.")),
         h("div", { className: "card warn" },
           h("div", { className: "card-h" }, h("h2", { style: { color: "var(--p-wait)" } }, "Čeka tebe"),
             h("button", { className: "more", onClick: function () { ctx.go("inbox"); } }, "Sve (" + wait.length + ") →")),
@@ -590,14 +622,94 @@
           h("span", { className: "tag", style: { minWidth: 72, textAlign: "center" } }, x.type), h("span", { className: "t" }, x.title),
           a ? h("span", { className: "label" }, h("span", { className: "dot", style: { background: a.color } }), " ", a.label) : null,
           h("span", { className: "label", style: { width: 96, textAlign: "right" } }, fmtDate(x.date, true)));
-      }) : h(Empty, null, "Još nema dokumenata. Agenti ih upisuju u ~/.hermes/pai/docs/.")));
+      }) : h(Empty, null, "Još nema dokumenata u evidenciji. Chief ih upisuje kroz writer.")));
+  }
+
+  function GoalsPage(props) {
+    var ctx = props.ctx;
+    var goals = (ctx.pai && ctx.pai.goals) || [], projects = (ctx.pai && ctx.pai.projects) || [];
+    return h(Fragment, null,
+      h(Crumbs, { items: [["Pregled", function () { ctx.go("home"); }], ["Ciljevi i projekti"]] }),
+      h("h1", null, "Ciljevi i projekti"), h("p", { className: "sub" }, "Iz kanonske evidencije. Napredak se mijenja samo kroz Chiefov writer, nikad ručno ovdje."),
+      h("div", { className: "card" },
+        h("div", { className: "card-h" }, h("h2", null, "Ciljevi")),
+        goals.length ? goals.map(function (g) {
+          var target = Number(g.target_value) || 0, cur = Number(g.current_value) || 0;
+          var pct = target ? Math.min(100, Math.round(cur / target * 100)) : 0;
+          return h("div", { key: g.id, style: { padding: "8px 0", borderTop: "1px solid var(--p-line)" } },
+            h("div", { style: { display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" } },
+              h("span", { className: "label mono" }, g.id), h("b", { style: { fontWeight: 500 } }, g.title || g.id),
+              g.metric_review === "needs_confirmation" ? h("span", { className: "tag warn" }, "metrika čeka potvrdu") : null,
+              h("span", { className: "label", style: { marginLeft: "auto" } }, cur + " / " + target + (g.unit ? " " + g.unit : "") + (g.horizon ? " · " + ({ quarter: "kvartal", year: "godina", month: "mjesec", week: "sedmica" }[g.horizon] || g.horizon) : ""))),
+            h("div", { className: "bar", style: { marginBottom: 0 } }, h("div", { style: { width: pct + "%", background: "var(--p-done)" } })));
+        }) : h(Empty, null, "Nema ciljeva u evidenciji.")),
+      h("div", { className: "card", style: { marginTop: 14 } },
+        h("div", { className: "card-h" }, h("h2", null, "Projekti")),
+        projects.length ? projects.map(function (p) {
+          return h("button", { key: p.id, className: "row click", onClick: function () { ctx.go("project", p.id); } },
+            h("span", { className: "label mono", style: { width: 60, flex: "none" } }, p.id), h("span", { className: "t" }, p.title || p.id), h(Pill, { status: p.status, map: PROJECT_STATUS }));
+        }) : h(Empty, null, "Nema projekata u evidenciji.")));
+  }
+
+  function ProjectPage(props) {
+    var ctx = props.ctx, id = props.id;
+    var ds = useState({ loading: true, item: null, error: "" }); var d = ds[0], setD = ds[1];
+    useEffect(function () {
+      getJSON(PAI + "/entity/project/" + encodeURIComponent(id)).then(function (e) { setD({ loading: false, item: flatEntity(e), error: "" }); })
+        .catch(function (e) { setD({ loading: false, item: null, error: "Projekat nije učitan: " + errText(e) }); });
+    }, [id]);
+    var p = d.item;
+    var tasks = ctx.tasks.filter(function (t) { return (t.title || "").indexOf(id) !== -1 || (t.body || "").indexOf(id) !== -1; });
+    return h(Fragment, null,
+      h(Crumbs, { items: [["Pregled", function () { ctx.go("home"); }], ["Ciljevi i projekti", function () { ctx.go("goals"); }], [id]] }),
+      h(ErrorBox, { error: d.error }),
+      d.loading ? h(Empty, null, "Učitavam…") : p ? h(Fragment, null,
+        h("h1", null, p.title || p.id), h("p", { className: "sub" }, h(Pill, { status: p.status, map: PROJECT_STATUS }), " · verzija " + p.version + " · " + fmtDate(p.updated_at, true)),
+        p.body ? h("div", { className: "card md", dangerouslySetInnerHTML: { __html: mdToHtml(p.body) } }) : h(Empty, null, "Bez opisa."),
+        h("div", { className: "section" }, h("h3", null, "Zadaci koji pominju " + id),
+          tasks.length ? h("div", { className: "card" }, tasks.map(function (t) { return h("button", { key: t.id, className: "row click", onClick: function () { ctx.go("task", t.id); } }, h(Prio, { p: t.priority }), h("span", { className: "t" }, t.title), h(StatusPill, { status: t.status })); }))
+            : h(Empty, null, "Na izabranoj tabli nema zadataka koji pominju ovaj projekat."))) : null);
+  }
+
+  function CheckinsPage(props) {
+    var ctx = props.ctx;
+    var days = (ctx.pai && ctx.pai.checkins) || [];
+    return h(Fragment, null,
+      h(Crumbs, { items: [["Pregled", function () { ctx.go("home"); }], ["Check-in"]] }),
+      h("h1", null, "Check-in"), h("p", { className: "sub" }, "Doslovni odgovori iz evidencije, posljednjih 14 dana. Preskočena pitanja ostaju prazna, ništa se ne dopisuje."),
+      days.length ? days.map(function (d) {
+        var ans = d.answers || {};
+        return h("div", { key: d.day, className: "card", style: { marginBottom: 12 } },
+          h("div", { className: "card-h" }, h("h2", null, DAYS[new Date(d.day + "T12:00:00").getDay()] + ", " + fmtDate(d.day)), h(CheckinPill, { status: d.status })),
+          Object.keys(ans).length ? CHECKIN_QUESTIONS.map(function (q, i) {
+            var a = ans[String(i + 1)];
+            return h("div", { key: i, className: "prop", style: { gridTemplateColumns: "minmax(0,1fr) minmax(0,1.4fr)", alignItems: "start" } },
+              h("span", { className: "k" }, q), h("span", { style: { whiteSpace: "pre-wrap", color: a ? "var(--p-text)" : "var(--p-faint)" } }, a || "—"));
+          }) : h(Empty, null, d.status === "no_data" ? "Nema podataka za ovaj dan." : "Još nema odgovora."));
+      }) : h("div", { className: "card" }, h(Empty, null, "Nema check-in zapisa.")));
+  }
+
+  function DecisionsPage(props) {
+    var ctx = props.ctx;
+    var list = (ctx.pai && ctx.pai.decisions) || [];
+    return h(Fragment, null,
+      h(Crumbs, { items: [["Pregled", function () { ctx.go("home"); }], ["Odluke"]] }),
+      h("h1", null, "Odluke"), h("p", { className: "sub" }, "Dnevnik odluka iz evidencije, sa razlogom i statusom."),
+      h("div", { className: "card" }, list.length ? list.map(function (dcs, i) {
+        return h("div", { key: dcs.id, style: { padding: "10px 4px", borderTop: i ? "1px solid var(--p-line)" : "0" } },
+          h("div", { style: { display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" } },
+            h("span", { className: "label mono" }, dcs.id), h("b", { style: { fontWeight: 500 } }, dcs.decision || ""),
+            dcs.actor ? h("span", { className: "tag" }, dcs.actor) : null),
+          dcs.reason ? h("div", { className: "label" }, "Razlog: " + dcs.reason) : null,
+          dcs.status ? h("div", { className: "label" }, "Status: " + String(dcs.status).replace(/\*\*/g, "")) : null);
+      }) : h(Empty, null, "Nema odluka u evidenciji.")));
   }
 
   function DocPage(props) {
     var ctx = props.ctx, id = props.id;
     var ds = useState({ loading: true, doc: null, error: "" }); var d = ds[0], setD = ds[1];
     useEffect(function () {
-      getJSON(PAI + "/docs/" + encodeURIComponent(id)).then(function (doc) { setD({ loading: false, doc: doc, error: "" }); })
+      getJSON(PAI + "/entity/document/" + encodeURIComponent(id)).then(function (e) { var doc = flatEntity(e); doc.type = doc.type || "Dokument"; doc.title = doc.title || e.id; doc.date = doc.date || e.updated_at; setD({ loading: false, doc: doc, error: "" }); })
         .catch(function (e) { setD({ loading: false, doc: null, error: "Dokument nije učitan: " + errText(e) }); });
     }, [id]);
     var doc = d.doc;
@@ -637,7 +749,7 @@
         }))),
       h("div", { className: "legend", style: { marginBottom: 12 } }, h("span", null, h(Fit, { fit: 80 }), " uklapanje u vještine i ciljeve (0–100)"), h("span", null, h("span", { className: "tag warn" }, "provjeriti"), " podatak treba ponovo provjeriti")),
       list.length ? h("div", { className: "opps" }, list.map(function (o) { return h(OppCard, { key: o.id, o: o, ctx: ctx }); }))
-        : h("div", { className: "card" }, h(Empty, null, opps.length ? "Nema prilika za ovaj filter." : "Još nema prilika. Agenti ih upisuju u ~/.hermes/pai/opportunities.json.")));
+        : h("div", { className: "card" }, h(Empty, null, opps.length ? "Nema prilika za ovaj filter." : "Još nema prilika u evidenciji. Specijalisti ih predaju Chiefu, a Chief ih upisuje kroz writer.")));
   }
 
   function OppCard(props) {
@@ -665,6 +777,7 @@
     var goals = (ctx.cfg && ctx.cfg.goals) || {};
     var related = opps.filter(function (x) { return x.id !== o.id && x.goal && x.goal === o.goal; }).slice(0, 4);
 
+    var canWrite = !!(ctx.pai && ctx.pai.writerSupportsStatus);
     async function setStatus(status, msg) {
       setM({ busy: true, error: "", ok: "" });
       try { await sendJSON("POST", PAI + "/opportunities/" + encodeURIComponent(o.id), { status: status }); setM({ busy: false, error: "", ok: msg }); ctx.reload(); }
@@ -675,8 +788,8 @@
       try {
         var body = ["Prilika " + o.id + " (" + c[0] + ")", "", o.why || "", "", "Kako iskoristiti: " + (o.how || "-"), "Sljedeći korak: " + (o.next || "-"), o.source ? "Izvor: " + o.source : ""].join("\n");
         var r = await sendJSON("POST", kb("/tasks"), { title: o.next || o.title, body: body, triage: true, idempotency_key: "pai-opp-" + o.id });
-        await sendJSON("POST", PAI + "/opportunities/" + encodeURIComponent(o.id), { status: "uradu" });
-        setM({ busy: false, error: "", ok: "Zadatak napravljen" + (r && r.task && r.task.id ? " (" + r.task.id + ")" : "") + " u trijaži. Chief ga dodjeljuje." });
+        if (canWrite) await sendJSON("POST", PAI + "/opportunities/" + encodeURIComponent(o.id), { status: "uradu" });
+        setM({ busy: false, error: "", ok: "Zadatak napravljen" + (r && r.task && r.task.id ? " (" + r.task.id + ")" : "") + " u trijaži. Chief ga dodjeljuje." + (canWrite ? "" : " Status prilike ostaje isti dok writer evidencije ne bude odobren.") });
         ctx.reload();
       } catch (e) { setM({ busy: false, error: "Nije uspjelo: " + errText(e), ok: "" }); }
     }
@@ -697,8 +810,9 @@
           h("div", { className: "section" }, h("h3", null, "Sljedeći korak"), h("div", null, o.next || "—"),
             h("div", { style: { display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" } },
               h("button", { className: "btn pri", disabled: m.busy, onClick: makeTask }, "Napravi zadatak"),
-              h("button", { className: "btn", disabled: m.busy, onClick: function () { setStatus("sacuvana", "Sačuvano za kasnije."); } }, "Sačuvaj"),
-              h("button", { className: "btn", disabled: m.busy, onClick: function () { setStatus("odbacena", "Odbačeno."); } }, "Odbaci")),
+              canWrite ? h("button", { className: "btn", disabled: m.busy, onClick: function () { setStatus("sacuvana", "Sačuvano za kasnije."); } }, "Sačuvaj") : null,
+              canWrite ? h("button", { className: "btn", disabled: m.busy, onClick: function () { setStatus("odbacena", "Odbačeno."); } }, "Odbaci") : null),
+            canWrite ? null : h("div", { className: "label", style: { marginTop: 8 } }, "Sačuvaj/Odbaci će raditi kad writer evidencije dobije odobrenu podršku za status."),
             o.draft ? h("div", { className: "label", style: { marginTop: 8 } }, "Nacrt poruke ili prijave se nikad ne šalje bez tvog odobrenja (L2).") : null,
             m.error ? h("div", { className: "err", style: { marginTop: 10 } }, m.error) : null,
             m.ok ? h("div", { className: "label", style: { color: "var(--p-done)", marginTop: 8 } }, m.ok) : null),
@@ -719,13 +833,14 @@
     var fs = useState("nova"); var f = fs[0], setF = fs[1];
     var bs = useState({ id: "", error: "", ok: {} }); var b = bs[0], setB = bs[1];
     var list = all.filter(function (s) { return f === "sve" || (s.status || "nova") === f; });
+    var canWrite = !!(ctx.pai && ctx.pai.writerSupportsStatus);
 
     async function act(s, kind) {
       setB({ id: s.id, error: "", ok: b.ok });
       try {
         if (kind === "accept") {
           await sendJSON("POST", kb("/tasks"), { title: s.title, body: (s.why || "") + (s.sources ? "\n\nIzvor: " + s.sources : ""), triage: true, idempotency_key: "pai-sugg-" + s.id });
-          await sendJSON("POST", PAI + "/suggestions/" + encodeURIComponent(s.id), { status: "prihvacena" });
+          if (canWrite) await sendJSON("POST", PAI + "/suggestions/" + encodeURIComponent(s.id), { status: "prihvacena" });
         } else {
           await sendJSON("POST", PAI + "/suggestions/" + encodeURIComponent(s.id), { status: kind });
         }
@@ -753,9 +868,9 @@
           (s.status || "nova") === "prihvacena" || (s.status || "nova") === "odbacena" ? h("span", { className: "pill st-todo" }, (s.status === "prihvacena" ? "Prihvaćen" : "Odbačen")) :
             h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" } },
               h("button", { className: "btn pri", disabled: busy, onClick: function () { act(s, "accept"); } }, "Napravi zadatak"),
-              h("button", { className: "btn", disabled: busy, onClick: function () { act(s, "kasnije"); } }, "Kasnije"),
-              h("button", { className: "btn", disabled: busy, onClick: function () { act(s, "odbacena"); } }, "Odbaci")));
-      }) : h(Empty, null, all.length ? "Nema prijedloga za ovaj filter." : "Još nema prijedloga. Chief ih upisuje u ~/.hermes/pai/suggestions.json.")));
+              canWrite ? h("button", { className: "btn", disabled: busy, onClick: function () { act(s, "kasnije"); } }, "Kasnije") : null,
+              canWrite ? h("button", { className: "btn", disabled: busy, onClick: function () { act(s, "odbacena"); } }, "Odbaci") : null));
+      }) : h(Empty, null, all.length ? "Nema prijedloga za ovaj filter." : "Još nema prijedloga u evidenciji. Upisuje ih Chief kroz writer evidencije.")));
   }
 
   // ---------------------------------------------------------------------------
@@ -789,9 +904,12 @@
       item("home", "Pregled"),
       item("inbox", "Čeka tebe", waitN),
       item("tasks", "Zadaci", 0, "", ["task"]),
+      item("goals", "Ciljevi i projekti", 0, "", ["project"]),
+      item("checkins", "Check-in"),
       item("docs", "Briefovi i izvještaji", 0, "", ["doc"]),
       item("opps", "Prilike", oppN, "v", ["opp"]),
       item("sugg", "Prijedlozi", suggN, "v"),
+      item("decisions", "Odluke"),
       agentIds.length ? h("h6", null, "Agenti") : null,
       agentIds.map(function (id) {
         var a = agentInfo(id, ctx.cfg);
@@ -917,6 +1035,10 @@
       case "opps": page = h(OppsPage, { key: "opps-" + (route.arg || ""), ctx: ctx, cat: route.arg }); break;
       case "opp": page = h(OppPage, { key: route.arg, ctx: ctx, id: route.arg }); break;
       case "sugg": page = h(SuggPage, { ctx: ctx }); break;
+      case "goals": page = h(GoalsPage, { ctx: ctx }); break;
+      case "project": page = h(ProjectPage, { key: route.arg, ctx: ctx, id: route.arg }); break;
+      case "checkins": page = h(CheckinsPage, { ctx: ctx }); break;
+      case "decisions": page = h(DecisionsPage, { ctx: ctx }); break;
       default: page = h(HomePage, { ctx: ctx });
     }
 
@@ -932,6 +1054,7 @@
         h("main", { style: { minWidth: 0 } },
           h(ErrorBox, { error: state.boardErr }),
           h(ErrorBox, { error: state.paiErr }),
+          h(ErrorBox, { error: state.pai && state.pai.registryError }),
           page,
           state.at ? h("div", { className: "label", style: { marginTop: 24, display: "flex", gap: 10, alignItems: "center" } },
             "Osvježeno " + String(state.at.getHours()).padStart(2, "0") + ":" + String(state.at.getMinutes()).padStart(2, "0") + " · automatski na 30 s",

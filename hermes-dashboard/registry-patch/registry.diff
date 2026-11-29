@@ -1,0 +1,95 @@
+--- registry.orig.py	2026-11-29 03:30:58.378706400 +0100
++++ registry.py	2026-11-29 03:32:07.287908400 +0100
+@@ -110,8 +110,91 @@
+     with closing(_db(path)) as c,c:
+         c.execute("INSERT INTO checkin VALUES (?,'no_data',?) ON CONFLICT(day) DO UPDATE SET status='no_data', updated_at=excluded.updated_at WHERE checkin.status='pending' AND NOT EXISTS (SELECT 1 FROM answer WHERE day=excluded.day)",(day,now()))
+ 
++# --- Dashboard content entities (added for the pai-os dashboard; additive, existing behaviour unchanged) -------
++# Opportunities, documents and suggestions live in the same canonical `entity` table. Only the Chief (`default`)
++# creates or updates them; specialists hand findings to the Chief on their Kanban card. The user may change the
++# status of opportunities/suggestions from the dashboard (actor `user:dashboard`). Every change is versioned and
++# logged in `event`.
++CONTENT_RULES = {
++ 'opportunity': {'required': ('title','cat'), 'statuses': ('nova','sacuvana','uradu','odbacena'), 'initial': 'nova',
++                 'cats': ('posao','klijent','trend','biznis','ucenje')},
++ 'suggestion': {'required': ('title','why'), 'statuses': ('nova','prihvacena','odbacena','kasnije'), 'initial': 'nova'},
++ 'document': {'required': ('title','type','body'), 'statuses': ('draft','final'), 'initial': 'final',
++              'types': ('Brief','Izvještaj','Lekcija','Istraživanje')},
++}
++CONTENT_WRITERS = {'default'}
++STATUS_ACTORS = {'default', 'user:dashboard'}
++_ID = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$')
++MAX_PAYLOAD = 200_000
++
++def _content_payload(kind, data):
++    rules = CONTENT_RULES.get(kind)
++    if rules is None: raise ValueError('Nepoznata vrsta zapisa')
++    if not isinstance(data, dict): raise ValueError('Podaci moraju biti JSON objekat')
++    for field in rules['required']:
++        if not isinstance(data.get(field), str) or not data[field].strip(): raise ValueError(f'Nedostaje polje: {field}')
++    if 'status' in data or 'id' in data: raise ValueError('id i status se ne šalju u podacima')
++    if kind == 'opportunity':
++        if data['cat'] not in rules['cats']: raise ValueError('cat mora biti: ' + ', '.join(rules['cats']))
++        if 'fit' in data and (type(data['fit']) is not int or not 0 <= data['fit'] <= 100): raise ValueError('fit mora biti cio broj 0–100')
++    if kind == 'document' and data['type'] not in rules['types']: raise ValueError('type mora biti: ' + ', '.join(rules['types']))
++    if kind == 'suggestion' and 'confidence' in data and not (type(data['confidence']) in (int, float) and 0 <= data['confidence'] <= 1):
++        raise ValueError('confidence mora biti 0–1')
++    text = _json(data)
++    if len(text.encode('utf-8')) > MAX_PAYLOAD: raise ValueError('Zapis je prevelik')
++    return text
++
++def put_entity(path, kind, key, data, source, actor='default'):
++    """Create or update an opportunity/document/suggestion. Idempotent: identical data is a no-op.
++    An update keeps the current status (the user may already have handled the item)."""
++    if actor not in CONTENT_WRITERS: raise PermissionError('Samo Chief upisuje ovu vrstu zapisa')
++    if not isinstance(key, str) or not _ID.match(key): raise ValueError('Nevažeći ID')
++    if not isinstance(source, str) or not source.strip(): raise ValueError('Porijeklo (source) je obavezno')
++    payload = _content_payload(kind, data)
++    with closing(_db(path)) as c, c:
++        c.execute('BEGIN IMMEDIATE')
++        row = c.execute('SELECT kind,status,version,payload FROM entity WHERE id=?', (key,)).fetchone()
++        if row and row[0] != kind: raise ValueError(f'ID {key} već postoji kao {row[0]}')
++        if row and row[3] == payload: return row[2]
++        t = now()
++        if row:
++            version = row[2] + 1
++            c.execute('UPDATE entity SET source=?,version=?,updated_at=?,payload=? WHERE id=?', (source, version, t, payload, key))
++        else:
++            version = 1
++            c.execute('INSERT INTO entity VALUES (?,?,?,?,?,?,?)', (kind, key, source, CONTENT_RULES[kind]['initial'], version, t, payload))
++        c.execute('INSERT INTO event VALUES (?,?,?,?)', (t, 'put', f'{kind}:{key}', _json({'actor': actor, 'version': version})))
++        return version
++
++def set_entity_status(path, kind, key, status, actor):
++    """Change the status of an opportunity/suggestion (the user from the dashboard, or the Chief)."""
++    if actor not in STATUS_ACTORS: raise PermissionError('Nedozvoljen izvršilac')
++    rules = CONTENT_RULES.get(kind)
++    if rules is None or kind == 'document': raise ValueError('Status se mijenja samo za prilike i prijedloge')
++    if status not in rules['statuses']: raise ValueError('Nedozvoljen status')
++    if not isinstance(key, str) or not _ID.match(key): raise ValueError('Nevažeći ID')
++    with closing(_db(path)) as c, c:
++        c.execute('BEGIN IMMEDIATE')
++        row = c.execute('SELECT status,version FROM entity WHERE kind=? AND id=?', (kind, key)).fetchone()
++        if row is None: raise KeyError(key)
++        if row[0] == status: return row[1]
++        t = now(); version = row[1] + 1
++        c.execute('UPDATE entity SET status=?,version=?,updated_at=? WHERE kind=? AND id=?', (status, version, t, kind, key))
++        c.execute('INSERT INTO event VALUES (?,?,?,?)', (t, 'status', f'{kind}:{key}', _json({'actor': actor, 'from': row[0], 'to': status, 'version': version})))
++        return version
++
+ if __name__=='__main__':
+-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('command',choices=['seed','view']); p.add_argument('--role',choices=ROLES,default='default'); a=p.parse_args()
++    p=argparse.ArgumentParser(description=__doc__); p.add_argument('command',choices=['seed','view','put','status']); p.add_argument('--role',choices=ROLES,default='default')
++    p.add_argument('--kind',choices=sorted(CONTENT_RULES)); p.add_argument('--id'); p.add_argument('--source'); p.add_argument('--json',help='JSON fajl sa podacima ili - za stdin'); p.add_argument('--status')
++    a=p.parse_args()
+     db=Path(__file__).with_name('registry.sqlite3')
+     if a.command=='seed': seed(db,Path('/opt/data/migration-v2')); print('Seed: OK; postojeći zapisi nepromijenjeni')
++    elif a.command=='put':
++        if not (a.kind and a.id and a.source and a.json): p.error('put traži --kind --id --source --json')
++        import sys
++        raw=sys.stdin.read() if a.json=='-' else Path(a.json).read_text(encoding='utf-8')
++        print(json.dumps({'id':a.id,'kind':a.kind,'version':put_entity(db,a.kind,a.id,json.loads(raw),a.source,'default')},ensure_ascii=False))
++    elif a.command=='status':
++        if not (a.kind and a.id and a.status): p.error('status traži --kind --id --status')
++        print(json.dumps({'id':a.id,'kind':a.kind,'version':set_entity_status(db,a.kind,a.id,a.status,'default')},ensure_ascii=False))
+     else: print(json.dumps(view(db,a.role),ensure_ascii=False,indent=2))
