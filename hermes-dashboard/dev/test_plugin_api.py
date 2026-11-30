@@ -96,6 +96,20 @@ with tempfile.TemporaryDirectory() as tmp:
     check("suggestion status via writer", c2.post("/api/plugins/pai-os/suggestions/S-001", json={"status": "kasnije"}).json()["item"]["status"] == "kasnije")
     check("unknown entity via writer 404", c2.post("/api/plugins/pai-os/opportunities/O-999", json={"status": "nova"}).status_code == 404)
 
+    # --- plan made in chat (pai_day_plan) wins over the fixed A-02 plan ----------------------------
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _Z
+    today = _dt.now(_Z("Europe/Podgorica")).date().isoformat()
+    with closing(sqlite3.connect(db2)) as con, con:
+        con.executescript("CREATE TABLE pai_day_plan (day TEXT PRIMARY KEY, version INTEGER NOT NULL, updated_at TEXT NOT NULL, payload TEXT NOT NULL);"
+                          "CREATE TABLE pai_day (day TEXT PRIMARY KEY, status TEXT NOT NULL, started_at TEXT, updated_at TEXT NOT NULL);")
+        con.execute("INSERT INTO pai_day_plan VALUES (?,1,'t',?)", (today, json.dumps({"priorities": [{"title": "Iz razgovora", "minutes": 80}], "next_step": "Korak iz razgovora"})))
+        con.execute("INSERT INTO pai_day VALUES (?, 'started', 't', 't')", (today,))
+    d = c2.get("/api/plugins/pai-os/summary").json()["daily"]
+    check("chat plan preferred", d["plan"]["state"] == "chat" and d["plan"]["data"]["priorities"][0]["title"] == "Iz razgovora")
+    check("chat next step preferred", d["next_step"]["data"]["text"] == "Korak iz razgovora")
+    check("day status exposed", d["day_status"] == "started")
+
     # --- missing registry ---------------------------------------------------------------------------
     c3, _ = client(tmp / "none" / "registry.sqlite3", data)
     r = c3.get("/api/plugins/pai-os/summary")

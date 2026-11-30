@@ -325,7 +325,7 @@
       h("div", { className: "grid g3" },
         h("div", { className: "card" },
           h("div", { className: "card-h" }, h("h2", null, "Plan dana"),
-            plan ? h("span", { className: "label" }, planStale ? "plan od " + fmtDate(plan.day) : (plan.delivery === "sent" ? "poslat 10:30" : "jutarnji plan")) : null),
+            plan ? h("span", { className: "label" }, planStale ? "plan od " + fmtDate(plan.day) : (plan.state === "chat" ? "napravljen u razgovoru" : (plan.delivery === "sent" ? "poslat 10:30" : "jutarnji plan"))) : null),
           priorities.length ? priorities.slice(0, 3).map(function (p, i) {
             return h("div", { key: i, style: { padding: "6px 0", borderTop: i ? "1px solid var(--p-line)" : "0" } },
               h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
@@ -333,7 +333,7 @@
                 p.window ? h("span", { className: "label" }, p.window) : null),
               h("div", { style: { fontSize: 13, marginTop: 3, lineHeight: 1.35 } }, p.title),
               p.why ? h("div", { className: "label" }, p.why) : null);
-          }) : h(Empty, null, plan ? "Plan nema prioritete." : "Jutarnji plan (A-02) još nije zabilježen u evidenciji.")),
+          }) : h(Empty, null, daily.day_status === "off" ? "Danas je pauza." : plan ? "Plan nema prioritete." : "Plan pravi Chief kad mu javiš da krećeš.")),
         h("div", { className: "card" },
           h("div", { className: "card-h" }, h("h2", null, "Naredni korak"), next ? h("span", { className: "label" }, "17:00" + (next.day !== daily.today ? " · " + fmtDate(next.day) : "")) : null),
           next && next.data && next.data.text ? h("div", { style: { fontSize: 13 } }, next.data.text) : h(Empty, null, "Još nema koraka za 17:00."),
