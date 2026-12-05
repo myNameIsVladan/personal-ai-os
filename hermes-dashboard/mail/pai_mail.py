@@ -37,7 +37,7 @@ from registry import ZONE  # noqa: E402
 SLOTS = [(h, 0) for h in range(9, 22, 2)]   # 09:00, 11:00, … 21:00 (every 2 hours)
 WINDOW_MIN = 5
 MAX_ITEMS = 5
-FIRST_RUN_LOOKBACK_H = 12
+FIRST_RUN_LOOKBACK_H = 24
 MAX_CANDIDATES = 60
 
 DEFAULT_RULES = {
@@ -49,6 +49,10 @@ DEFAULT_RULES = {
     'work_subject': r'(interview|intervju|job offer|ponuda za posao|offer letter|vaša prijava|your application (was|has been)|ugovor|contract|deadline|rok za)',
     'vip_senders': [],
     'ignore_senders': [],
+    # Mailboxes to watch (name = short label shown in alerts when several are watched). type 'own' = a dedicated read-only
+    # token in mail-accounts/<key>.token.json + <key>.client.json; type 'mcp' = the Hermes Gmail token. To also watch the
+    # Hermes mailbox, add {'name': 'gmail-001', 'type': 'mcp'} to "accounts" in mail_rules.json.
+    'accounts': [{'name': 'vladan-me', 'type': 'own', 'key': 'vladan-me'}],
 }
 
 REASON_TEXT = {
@@ -150,8 +154,10 @@ def message_text(items, slot_label):
     """items: [(reason, name, subject)]. Short, plain, Serbian; never quotes message bodies or links."""
     shown = items[:MAX_ITEMS]
     lines = [f'📬 Bitan mejl ({slot_label})' if len(items) == 1 else f'📬 {len(items)} bitnih mejlova ({slot_label})']
-    for reason, name, subject in shown:
-        lines.append(f'• {clean(name, 40)}: {clean(subject, 90) or "(bez naslova)"} ({REASON_TEXT[reason]})')
+    tag = len({i[3] for i in items if len(i) > 3 and i[3]}) > 1
+    for reason, name, subject, *rest in shown:
+        where = f' [{clean(rest[0], 40)}]' if tag and rest and rest[0] else ''
+        lines.append(f'• {clean(name, 40)}: {clean(subject, 90) or "(bez naslova)"} ({REASON_TEXT[reason]}){where}')
     if len(items) > len(shown):
         lines.append(f'… i još {len(items) - len(shown)}.')
     lines.append('Želiš da pogledamo ili da ti pripremim nacrt odgovora? Ništa ne šaljem bez tvog odobrenja.')
@@ -165,15 +171,24 @@ def message_text(items, slot_label):
 class GmailClient:
     API = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
-    def __init__(self, token_dir='/opt/data/mcp-tokens', name='google-gmail'):
+    def __init__(self, token_dir='/opt/data/mcp-tokens', name='google-gmail', own_key=None, own_dir='/opt/data/personal-ai-os/mail-accounts'):
         self.token_dir, self.name = Path(token_dir), name
+        self.own_key, self.own_dir = own_key, Path(own_dir)
         self._access, self._exp = None, 0
+
+    @classmethod
+    def for_account(cls, account):
+        return cls(own_key=account['key']) if account.get('type') == 'own' else cls()
 
     def _token(self):
         if self._access and time.time() < self._exp - 60:
             return self._access
-        tok = json.loads((self.token_dir / f'{self.name}.json').read_text())
-        cli = json.loads((self.token_dir / f'{self.name}.client.json').read_text())
+        if self.own_key:
+            tok = json.loads((self.own_dir / f'{self.own_key}.token.json').read_text())
+            cli = json.loads((self.own_dir / f'{self.own_key}.client.json').read_text())
+        else:
+            tok = json.loads((self.token_dir / f'{self.name}.json').read_text())
+            cli = json.loads((self.token_dir / f'{self.name}.client.json').read_text())
         if 'https://www.googleapis.com/auth/gmail.readonly' not in tok.get('scope', ''):
             raise PermissionError('Gmail token has no read scope')
         body = urllib.parse.urlencode({'grant_type': 'refresh_token', 'refresh_token': tok['refresh_token'],
@@ -220,19 +235,27 @@ def slot_key(when):
     return None
 
 
-def _read_state(db):
+def _state_key(acct):
+    return f'last_check:{acct}' if acct else 'last_check'
+
+
+def _seen_key(acct, mid):
+    return f'{acct}:{mid}' if acct else mid
+
+
+def _read_state(db, acct=''):
     """(last_check, seen ids) without writing anything; empty when the tables do not exist yet."""
     with closing(sqlite3.connect(Path(db).resolve().as_uri() + '?mode=ro', uri=True, timeout=10)) as c:
         have = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        row = c.execute("SELECT v FROM pai_mail_state WHERE k='last_check'").fetchone() if 'pai_mail_state' in have else None
+        row = c.execute('SELECT v FROM pai_mail_state WHERE k=?', (_state_key(acct),)).fetchone() if 'pai_mail_state' in have else None
         seen = {r[0] for r in c.execute('SELECT gmail_id FROM pai_mail_seen')} if 'pai_mail_seen' in have else set()
     return row, seen
 
 
-def find_important(gmail, db, now_ts, rules):
-    row, seen = _read_state(db)
+def find_important(gmail, db, now_ts, rules, acct=''):
+    row, seen = _read_state(db, acct)
     since = float(row[0]) if row else now_ts - FIRST_RUN_LOOKBACK_H * 3600
-    ids = [i for i in gmail.list_ids(f'in:inbox after:{int(since)} -in:chats') if i not in seen]
+    ids = [i for i in gmail.list_ids(f'in:inbox after:{int(since)} -in:chats') if _seen_key(acct, i) not in seen]
     found, decided = [], []
     for mid in ids:
         msg = gmail.metadata(mid)
@@ -241,10 +264,10 @@ def find_important(gmail, db, now_ts, rules):
         if 'INBOX' in labels and not is_bulk(msg, rules):
             has_user = gmail.thread_has_user_message(msg.get('threadId'), int(msg.get('internalDate', 0)))
         reason = classify(msg, has_user, rules)
-        decided.append((mid, msg.get('threadId'), reason))
+        decided.append((_seen_key(acct, mid), msg.get('threadId'), reason))
         if reason:
             name = sender_parts(msg)[0]
-            found.append((reason, name, header(msg, 'Subject')))
+            found.append((reason, name, header(msg, 'Subject'), acct))
     return found, decided
 
 
@@ -265,17 +288,26 @@ def run(slot_label, *, db, gmail, clock, send, allowed, rules=None, dry_run=Fals
             if c.execute('SELECT 1 FROM pai_mail_run WHERE slot=? AND day=?', (key, day)).fetchone():
                 return {'delivery': 'duplicate'}
             c.execute("INSERT INTO pai_mail_run VALUES (?,?,?,'attempted',NULL,0)", (key, day, now_ts))
-    try:
-        found, decided = find_important(gmail, db, now_ts, rules)
-    except (OSError, ValueError, KeyError, PermissionError, urllib.error.URLError) as exc:
+    clients = gmail if isinstance(gmail, dict) else {'': gmail}   # a single client = legacy single-mailbox mode
+    found, decided, errors, ok_accts = [], [], [], []
+    for acct, client in clients.items():
+        try:
+            f, d = find_important(client, db, now_ts, rules, acct)
+        except (OSError, ValueError, KeyError, PermissionError, urllib.error.URLError) as exc:
+            errors.append(f'{acct or "default"}:{type(exc).__name__}')
+            continue
+        found += f
+        decided += d
+        ok_accts.append(acct)
+    if not ok_accts:
         if not dry_run:
             with closing(sqlite3.connect(db, timeout=10)) as c, c:
                 c.execute("UPDATE pai_mail_run SET state='error' WHERE slot=? AND day=?", (key, day))
-        return {'delivery': 'error', 'error': type(exc).__name__}
+        return {'delivery': 'error', 'error': ','.join(errors)}
     text = message_text(found, slot_label) if found else None
     if dry_run:
         return {'delivery': 'dry_run', 'checked': len(decided), 'important': len(found), 'text': text,
-                'reasons': [d[2] for d in decided if d[2]]}
+                'reasons': [d[2] for d in decided if d[2]], 'accounts': ok_accts, 'errors': errors}
     state, receipt = 'none', None
     if text:
         state = 'uncertain'
@@ -291,8 +323,12 @@ def run(slot_label, *, db, gmail, clock, send, allowed, rules=None, dry_run=Fals
         # Only advance the window and remember messages when the user was told (or nothing needed telling).
         if state in ('sent', 'none'):
             c.executemany('INSERT OR IGNORE INTO pai_mail_seen VALUES (?,?,?,?)', [(m, t, now_ts, r) for m, t, r in decided])
-            c.execute("INSERT INTO pai_mail_state VALUES ('last_check', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (str(now_ts),))
-    return {'delivery': state, 'checked': len(decided), 'important': len(found)}
+            for acct in ok_accts:
+                c.execute('INSERT INTO pai_mail_state VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', (_state_key(acct), str(now_ts)))
+    out = {'delivery': state, 'checked': len(decided), 'important': len(found)}
+    if errors:
+        out['errors'] = errors   # one mailbox failed; the others were still checked
+    return out
 
 
 def approved():
@@ -318,7 +354,7 @@ def main():
         return 0
     label = f'{key[:2]}:{key[2:]}' if key else 'probno'
     try:
-        gmail = GmailClient()
+        gmail = {a['name']: GmailClient.for_account(a) for a in load_rules()['accounts']}
         if dry:
             out = run(label, db=DB, gmail=gmail, clock=clock, send=None, allowed=lambda: True, dry_run=True)
         else:
@@ -329,4 +365,4 @@ def main():
         print(json.dumps({'delivery': 'guard_or_local_error', 'error': type(exc).__name__}))
         return 1
     print(json.dumps(out, ensure_ascii=False))
-    return int(out.get('delivery') in ('uncertain', 'error'))
+    return int(out.get('delivery') in ('uncertain', 'error') or bool(out.get('errors')))

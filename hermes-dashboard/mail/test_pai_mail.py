@@ -174,5 +174,55 @@ class RunTests(unittest.TestCase):
         self.assertNotEqual(g.queries[0], g.queries[1])
 
 
+class MultiAccountTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Path(self.tmp.name) / 'r.sqlite3'
+        sqlite3.connect(self.db).close()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def go(self, clients, h=9, m=0, send=None):
+        send = send or Sender()
+        return pm.run(f'{h:02d}:{m:02d}', db=self.db, gmail=clients, clock=at(h, m), send=send, allowed=lambda: True, rules=RULES), send
+
+    def test_accounts_are_tagged_and_tracked_separately(self):
+        first = FakeGmail([msg('1', 'Ana <ana@firma.me>', 'Re: Ponuda')], user_threads={'T1'})
+        second = FakeGmail([msg('1', 'Bob <bob@x.com>', 'Poziv na intervju')])   # same Gmail id in another mailbox
+        out, s = self.go({'mailbox-1': first, 'mailbox-2': second})
+        self.assertEqual((out['delivery'], out['important']), ('sent', 2))
+        self.assertIn('[mailbox-1]', s.sent[0])
+        self.assertIn('[mailbox-2]', s.sent[0])
+        out2, s2 = self.go({'mailbox-1': first, 'mailbox-2': second}, 11)
+        self.assertEqual((out2['delivery'], s2.sent), ('none', []))
+
+    def test_single_account_has_no_tag(self):
+        first = FakeGmail([msg('1', 'Ana <ana@firma.me>', 'Re: Ponuda')], user_threads={'T1'})
+        out, s = self.go({'mailbox-1': first})
+        self.assertNotIn('[mailbox-1]', s.sent[0])
+
+    def test_one_failing_mailbox_does_not_hide_the_other(self):
+        class Broken(FakeGmail):
+            def list_ids(self, q, limit=60):
+                raise PermissionError('revoked')
+        good = FakeGmail([msg('1', 'Ana <ana@firma.me>', 'Re: Ponuda')], user_threads={'T1'})
+        out, s = self.go({'bad': Broken([]), 'good': good})
+        self.assertEqual((out['delivery'], out['important']), ('sent', 1))
+        self.assertEqual(len(out['errors']), 1)
+
+    def test_all_failing_is_error(self):
+        class Broken(FakeGmail):
+            def list_ids(self, q, limit=60):
+                raise PermissionError('revoked')
+        out, s = self.go({'bad': Broken([])})
+        self.assertEqual((out['delivery'], s.sent), ('error', []))
+
+    def test_default_rules_watch_one_own_mailbox(self):
+        accounts = pm.DEFAULT_RULES['accounts']
+        self.assertEqual(len(accounts), 1)
+        self.assertEqual((accounts[0]['type'], accounts[0]['key']), ('own', 'vladan-me'))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
