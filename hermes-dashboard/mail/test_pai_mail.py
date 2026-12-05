@@ -197,6 +197,11 @@ class MultiAccountTests(unittest.TestCase):
         out2, s2 = self.go({'mailbox-1': first, 'mailbox-2': second}, 11)
         self.assertEqual((out2['delivery'], s2.sent), ('none', []))
 
+    def test_tag_shown_whenever_several_mailboxes_are_watched(self):
+        first = FakeGmail([msg('1', 'Ana <ana@firma.me>', 'Re: Ponuda')], user_threads={'T1'})
+        out, s = self.go({'mailbox-1': first, 'mailbox-2': FakeGmail([])})
+        self.assertIn('[mailbox-1]', s.sent[0])
+
     def test_single_account_has_no_tag(self):
         first = FakeGmail([msg('1', 'Ana <ana@firma.me>', 'Re: Ponuda')], user_threads={'T1'})
         out, s = self.go({'mailbox-1': first})
@@ -218,10 +223,12 @@ class MultiAccountTests(unittest.TestCase):
         out, s = self.go({'bad': Broken([])})
         self.assertEqual((out['delivery'], s.sent), ('error', []))
 
-    def test_default_rules_watch_one_own_mailbox(self):
+    def test_default_rules_watch_both_mailboxes(self):
         accounts = pm.DEFAULT_RULES['accounts']
-        self.assertEqual(len(accounts), 1)
-        self.assertEqual((accounts[0]['type'], accounts[0]['key']), ('own', 'vladan-me'))
+        self.assertEqual([(a['name'], a['type']) for a in accounts], [('vladan-me', 'own'), ('gmail-001', 'mcp')])
+        self.assertEqual(accounts[0]['key'], 'vladan-me')
+        clients = [pm.GmailClient.for_account(a) for a in accounts]
+        self.assertEqual((clients[0].own_key, clients[1].own_key), ('vladan-me', None))
 
 
 if __name__ == '__main__':

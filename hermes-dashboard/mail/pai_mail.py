@@ -50,9 +50,9 @@ DEFAULT_RULES = {
     'vip_senders': [],
     'ignore_senders': [],
     # Mailboxes to watch (name = short label shown in alerts when several are watched). type 'own' = a dedicated read-only
-    # token in mail-accounts/<key>.token.json + <key>.client.json; type 'mcp' = the Hermes Gmail token. To also watch the
-    # Hermes mailbox, add {'name': 'gmail-001', 'type': 'mcp'} to "accounts" in mail_rules.json.
-    'accounts': [{'name': 'vladan-me', 'type': 'own', 'key': 'vladan-me'}],
+    # token in mail-accounts/<key>.token.json + <key>.client.json; type 'mcp' = the Hermes Gmail token (the Gmail account
+    # the Chief's Gmail tools use). Override the whole list in "accounts" of mail_rules.json to watch fewer or other mailboxes.
+    'accounts': [{'name': 'vladan-me', 'type': 'own', 'key': 'vladan-me'}, {'name': 'gmail-001', 'type': 'mcp'}],
 }
 
 REASON_TEXT = {
@@ -150,11 +150,10 @@ def clean(text, limit):
     return text if len(text) <= limit else text[:limit - 1] + '…'
 
 
-def message_text(items, slot_label):
+def message_text(items, slot_label, tag=False):
     """items: [(reason, name, subject)]. Short, plain, Serbian; never quotes message bodies or links."""
     shown = items[:MAX_ITEMS]
     lines = [f'📬 Bitan mejl ({slot_label})' if len(items) == 1 else f'📬 {len(items)} bitnih mejlova ({slot_label})']
-    tag = len({i[3] for i in items if len(i) > 3 and i[3]}) > 1
     for reason, name, subject, *rest in shown:
         where = f' [{clean(rest[0], 40)}]' if tag and rest and rest[0] else ''
         lines.append(f'• {clean(name, 40)}: {clean(subject, 90) or "(bez naslova)"} ({REASON_TEXT[reason]}){where}')
@@ -304,7 +303,7 @@ def run(slot_label, *, db, gmail, clock, send, allowed, rules=None, dry_run=Fals
             with closing(sqlite3.connect(db, timeout=10)) as c, c:
                 c.execute("UPDATE pai_mail_run SET state='error' WHERE slot=? AND day=?", (key, day))
         return {'delivery': 'error', 'error': ','.join(errors)}
-    text = message_text(found, slot_label) if found else None
+    text = message_text(found, slot_label, tag=len(clients) > 1) if found else None   # name the mailbox when several are watched
     if dry_run:
         return {'delivery': 'dry_run', 'checked': len(decided), 'important': len(found), 'text': text,
                 'reasons': [d[2] for d in decided if d[2]], 'accounts': ok_accts, 'errors': errors}
