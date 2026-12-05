@@ -160,6 +160,12 @@ class RunTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as c:
             self.assertFalse(c.execute("SELECT 1 FROM sqlite_master WHERE name='pai_mail_run'").fetchone() and c.execute('SELECT 1 FROM pai_mail_run').fetchone())
 
+    def test_every_two_hours_from_nine_to_twenty_one(self):
+        hit = [h for h in range(24) if pm.slot_key(at(h, 1)()) is not None]
+        self.assertEqual(hit, [9, 11, 13, 15, 17, 19, 21])
+        self.assertIsNone(pm.slot_key(at(10, 0)()))
+        self.assertIsNone(pm.slot_key(at(21, 30)()))
+
     def test_since_uses_last_check(self):
         g = FakeGmail([])
         self.go(g, 9, 0)

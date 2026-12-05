@@ -1,4 +1,4 @@
-"""Important-mail check for the Personal AI OS (09:00, 15:00, 21:00 Europe/Podgorica).
+"""Important-mail check for the Personal AI OS (every 2 hours from 09:00 to 21:00, Europe/Podgorica).
 
 Deterministic and read-only: no LLM, no message body is ever fetched (Gmail format=metadata only), nothing is
 sent, drafted, labelled or archived. It looks at mail that arrived since the last check and tells the user on
@@ -34,7 +34,7 @@ sys.path[:0] = [str(HERE), '/opt/hermes']
 
 from registry import ZONE  # noqa: E402
 
-SLOTS = [(9, 0), (15, 0), (21, 0)]
+SLOTS = [(h, 0) for h in range(9, 22, 2)]   # 09:00, 11:00, … 21:00 (every 2 hours)
 WINDOW_MIN = 5
 MAX_ITEMS = 5
 FIRST_RUN_LOOKBACK_H = 12
